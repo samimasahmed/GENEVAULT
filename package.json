@@ -1,5 +1,6 @@
 {
   "name": "secure-health-ui",
+  "homepage": "https://github.com/shreydixit7h/secure-health-ui",
   "version": "0.1.0",
   "private": true,
   "dependencies": {
@@ -37,5 +38,8 @@
       "last 1 firefox version",
       "last 1 safari version"
     ]
+  },
+  "devDependencies": {
+    "gh-pages": "^6.3.0"
   }
 }
