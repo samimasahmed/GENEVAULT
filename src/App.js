@@ -1,24 +1,39 @@
-import logo from './logo.svg';
-import './App.css';
+import { useState } from "react";
+import Home from "./Home";
+import Login from "./Login";
+import Signup from "./Signup";
+import DashboardHome from "./Dashboard/DashboardHome";
+
+
+
 
 function App() {
+  const [page, setPage] = useState("home");
+
   return (
-    <div className="App">
-      <header className="App-header">
-        <img src={logo} className="App-logo" alt="logo" />
-        <p>
-          Edit <code>src/App.js</code> and save to reload.
-        </p>
-        <a
-          className="App-link"
-          href="https://reactjs.org"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Learn React
-        </a>
-      </header>
-    </div>
+    <>
+      {page === "home" && (
+        <Home goLogin={() => setPage("login")} />
+      )}
+
+      {page === "login" && (
+        <Login
+          goSignup={() => setPage("signup")}
+          goHome={() => setPage("home")}
+          onSuccess={() => setPage("dashboard")}
+        />
+      )}
+
+      {page === "signup" && (
+        <Signup
+          goLogin={() => setPage("login")}
+          goHome={() => setPage("home")}
+        />
+      )}
+
+      {page === "dashboard" && <DashboardHome />}
+
+    </>
   );
 }
 
