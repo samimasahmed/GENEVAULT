@@ -1,40 +1,63 @@
-import TreeNode from "./TreeNode";
+const TreeNode = ({ person, members, visited }) => {
+  if (!person) return null;
 
-const FamilyTree = ({ family }) => {
-  if (!family || !Array.isArray(family.members)) {
-    return <div className="text-gray-500">No members added yet</div>;
-  }
+  // If already visited in THIS path → stop
+  if (visited.has(person.id)) return null;
 
-  const parents = family.members.filter(
-    (m) => m.relation === "father" || m.relation === "mother"
-  );
+  // Create a new visited set for this branch
+  const nextVisited = new Set(visited);
+  nextVisited.add(person.id);
 
-  const children = family.members.filter(
-    (m) => m.relation === "son" || m.relation === "daughter"
+  const parents = person.relations
+    .filter((r) => r.type === "father" || r.type === "mother")
+    .map((r) => members[r.of])
+    .filter(Boolean);
+
+  const children = Object.values(members).filter((m) =>
+    m.relations.some(
+      (r) => (r.type === "father" || r.type === "mother") && r.of === person.id,
+    ),
   );
 
   return (
-    <div className="flex flex-col items-center gap-10 mt-10">
-
+    <div className="flex flex-col items-center gap-4">
       {/* Parents */}
-      <div className="flex gap-10">
-        {parents.map((person) => (
-          <TreeNode key={person.id} person={person} />
-        ))}
-      </div>
+      {parents.length > 0 && (
+        <div className="flex gap-6">
+          {parents.map((p) => (
+            <TreeNode
+              key={p.id}
+              person={p}
+              members={members}
+              visited={nextVisited}
+            />
+          ))}
+        </div>
+      )}
 
-      {/* Connector */}
-      <div className="w-px h-10 bg-gray-400" />
+      {/* Person */}
+      <div className="flex flex-col items-center">
+        <div className="w-20 h-20 rounded-full bg-black text-white flex items-center justify-center text-xl">
+          {person.name?.[0] || "?"}
+        </div>
+        <div className="text-sm mt-1">{person.name}</div>
+      </div>
 
       {/* Children */}
-      <div className="flex gap-10">
-        {children.map((person) => (
-          <TreeNode key={person.id} person={person} />
-        ))}
-      </div>
-
+      {children.length > 0 && (
+        <div className="flex gap-6">
+          {children.map((c) => (
+            <TreeNode
+              key={c.id}
+              person={c}
+              members={members}
+              visited={nextVisited}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 };
 
-export default FamilyTree;
+export default TreeNode;

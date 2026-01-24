@@ -1,125 +1,158 @@
 import { useState } from "react";
 
-const AddFamilyModal = ({ onClose, onSave }) => {
-  const [familyName, setFamilyName] = useState("");
-  const [members, setMembers] = useState([]);
+const createPerson = () => ({
+  id: crypto.randomUUID(),
+  name: "",
+  dob: "",
+  photo: null,
+  files: [],
+});
 
-  const addMember = () => {
-    setMembers([
-      ...members,
-      {
-        id: Date.now(),
-        name: "",
-        age: "",
-        height: "",
-        dob: ""
-      }
-    ]);
+const AddFamilyModal = ({ onClose, onSave, initialData }) => {
+  const [familyName, setFamilyName] = useState(initialData?.name || "");
+  const [members, setMembers] = useState(initialData?.members || []);
+  const [relations, setRelations] = useState(initialData?.relations || []);
+
+  /* ------------------ PERSON CRUD ------------------ */
+
+  const addPerson = () => {
+    setMembers((prev) => [...prev, createPerson()]);
   };
 
-  const updateMember = (id, field, value) => {
-    setMembers(
-      members.map((m) =>
-        m.id === id ? { ...m, [field]: value } : m
-      )
+  const updatePerson = (id, field, value) => {
+    setMembers((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, [field]: value } : p)),
     );
   };
 
-  const handleSave = () => {
-    if (!familyName.trim()) {
-      alert("Family name is required");
-      return;
-    }
+  const removePerson = (id) => {
+    if (!window.confirm("Remove this person?")) return;
 
-    onSave({
-      name: familyName,
-      members
-    });
+    setMembers((prev) => prev.filter((p) => p.id !== id));
+    setRelations((prev) => prev.filter((r) => r.from !== id && r.to !== id));
   };
 
-  return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-      <div className="bg-white w-[520px] max-h-[80vh] overflow-y-auto rounded-xl p-6">
+  /* ------------------ RELATIONS ------------------ */
 
+  const addParent = (childId, parentId) => {
+    if (!parentId) return;
+
+    setRelations((prev) => [
+      ...prev,
+      { from: childId, type: "parent", to: parentId },
+    ]);
+  };
+
+  const addSpouse = (a, b) => {
+    if (!a || !b || a === b) return;
+
+    setRelations((prev) => [
+      ...prev,
+      { from: a, type: "spouse", to: b },
+      { from: b, type: "spouse", to: a },
+    ]);
+  };
+
+  /* ------------------ UI ------------------ */
+
+  return (
+    <div className="fixed inset-0 bg-black/40 flex justify-center items-center z-50">
+      <div className="bg-white rounded-xl w-[600px] max-h-[80vh] overflow-y-auto p-6">
         <h2 className="text-lg font-semibold mb-4">
-          Add New Family
+          {initialData ? "Edit Family" : "Add New Family"}
         </h2>
 
-        {/* Family Name */}
         <input
+          className="w-full border rounded px-3 py-2 mb-4"
           placeholder="Family Name"
           value={familyName}
           onChange={(e) => setFamilyName(e.target.value)}
-          className="w-full border rounded px-3 py-2 mb-4"
         />
 
-        {/* Members */}
-        {members.map((m, i) => (
-          <div key={m.id} className="border rounded p-3 mb-3">
-            <div className="font-medium mb-2">
-              Member {i + 1}
-            </div>
+        {members.map((p) => (
+          <div key={p.id} className="border rounded-lg p-4 mb-4 relative">
+            <button
+              onClick={() => removePerson(p.id)}
+              className="absolute top-2 right-2 text-gray-500 hover:text-black"
+            >
+              ×
+            </button>
 
             <input
+              className="w-full border px-2 py-1 rounded mb-2"
               placeholder="Name"
-              value={m.name}
-              onChange={(e) =>
-                updateMember(m.id, "name", e.target.value)
-              }
-              className="w-full border rounded px-2 py-1 mb-2"
+              value={p.name}
+              onChange={(e) => updatePerson(p.id, "name", e.target.value)}
             />
 
-            <div className="flex gap-2">
-              <input
-                placeholder="Age"
-                value={m.age}
-                onChange={(e) =>
-                  updateMember(m.id, "age", e.target.value)
-                }
-                className="w-1/3 border rounded px-2 py-1"
-              />
+            <input
+              type="date"
+              className="w-full border px-2 py-1 rounded mb-3"
+              value={p.dob}
+              onChange={(e) => updatePerson(p.id, "dob", e.target.value)}
+            />
 
-              <input
-                placeholder="Height"
-                value={m.height}
-                onChange={(e) =>
-                  updateMember(m.id, "height", e.target.value)
-                }
-                className="w-1/3 border rounded px-2 py-1"
-              />
+            {/* RELATIONS */}
+            <div className="space-y-2 text-sm">
+              {/* Add Parent */}
+              <div className="flex gap-2">
+                <span className="w-16">Parent</span>
+                <select
+                  className="border rounded px-2 py-1 flex-1"
+                  onChange={(e) => addParent(p.id, e.target.value)}
+                >
+                  <option value="">Select</option>
+                  {members
+                    .filter((m) => m.id !== p.id)
+                    .map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name || "Unnamed"}
+                      </option>
+                    ))}
+                </select>
+              </div>
 
-              <input
-                type="date"
-                value={m.dob}
-                onChange={(e) =>
-                  updateMember(m.id, "dob", e.target.value)
-                }
-                className="w-1/3 border rounded px-2 py-1"
-              />
+              {/* Add Spouse */}
+              <div className="flex gap-2">
+                <span className="w-16">Spouse</span>
+                <select
+                  className="border rounded px-2 py-1 flex-1"
+                  onChange={(e) => addSpouse(p.id, e.target.value)}
+                >
+                  <option value="">Select</option>
+                  {members
+                    .filter((m) => m.id !== p.id)
+                    .map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name || "Unnamed"}
+                      </option>
+                    ))}
+                </select>
+              </div>
             </div>
           </div>
         ))}
 
-        <button
-          onClick={addMember}
-          className="text-sm text-blue-600 mt-2"
-        >
-          + Add Member
+        <button onClick={addPerson} className="text-sm text-blue-600 mb-4">
+          + Add Person
         </button>
 
-        {/* Actions */}
-        <div className="flex justify-end gap-3 mt-6">
-          <button onClick={onClose} className="text-gray-600">
-            Cancel
-          </button>
+        <div className="flex justify-end gap-2">
+          <button onClick={onClose}>Cancel</button>
           <button
-            onClick={handleSave}
             className="bg-black text-white px-4 py-2 rounded"
+            onClick={() =>
+              onSave({
+                ...initialData,
+                name: familyName,
+                members,
+                relations,
+              })
+            }
           >
             Save Family
           </button>
         </div>
-
       </div>
     </div>
   );
