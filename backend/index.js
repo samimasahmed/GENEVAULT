@@ -4,6 +4,7 @@ const cors = require("cors");
 require("dotenv").config();
 
 const authRoutes = require("./routes/auth");
+const familyRoutes = require("./routes/families");
 
 const app = express();
 
@@ -19,9 +20,12 @@ app.get("/", (req, res) => {
   res.send("GeneVault Backend Running");
 });
 
-// AUTH ROUTES
+// ROUTES
 app.use("/api/auth", authRoutes);
+app.use("/api/families", familyRoutes);
 
-app.listen(5000, () => {
-  console.log("Server running on port 5000");
+const PORT = process.env.PORT || 5000;
+
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
 });

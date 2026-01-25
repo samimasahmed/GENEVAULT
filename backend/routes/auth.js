@@ -1,40 +1,124 @@
 const express = require("express");
+const router = express.Router();
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const auth = require("../middleware/auth");
 
-const router = express.Router();
-
-// REGISTER
+// @route   POST api/auth/register
+// @desc    Register user
+// @access  Public
 router.post("/register", async (req, res) => {
-  try {
-    const hashed = await bcrypt.hash(req.body.password, 10);
+  const { name, email, password } = req.body;
 
-    const user = await User.create({
-      name: req.body.name,
-      email: req.body.email,
-      password: hashed,
+  try {
+    // Check if user exists
+    let user = await User.findOne({ email });
+    if (user) {
+      return res.status(400).json({ msg: "User already exists" });
+    }
+
+    // Create new user
+    user = new User({
+      name,
+      email,
+      password,
     });
 
-    res.json(user);
+    // Hash password
+    const salt = await bcrypt.genSalt(10);
+    user.password = await bcrypt.hash(password, salt);
+
+    await user.save();
+
+    // Create JWT token
+    const payload = {
+      user: {
+        id: user.id,
+      },
+    };
+
+    jwt.sign(
+      payload,
+      process.env.JWT_SECRET,
+      { expiresIn: "7d" },
+      (err, token) => {
+        if (err) throw err;
+        res.json({
+          token,
+          user: {
+            id: user.id,
+            name: user.name,
+            email: user.email,
+          },
+        });
+      },
+    );
   } catch (err) {
-    res.status(400).json(err);
+    console.error(err.message);
+    res.status(500).send("Server error");
   }
 });
 
-// LOGIN
+// @route   POST api/auth/login
+// @desc    Login user
+// @access  Public
 router.post("/login", async (req, res) => {
-  const user = await User.findOne({ email: req.body.email });
+  const { email, password } = req.body;
 
-  if (!user) return res.status(400).send("User not found");
+  try {
+    // Check if user exists
+    let user = await User.findOne({ email });
+    if (!user) {
+      return res.status(400).json({ msg: "Invalid credentials" });
+    }
 
-  const match = await bcrypt.compare(req.body.password, user.password);
+    // Check password
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      return res.status(400).json({ msg: "Invalid credentials" });
+    }
 
-  if (!match) return res.status(400).send("Wrong password");
+    // Create JWT token
+    const payload = {
+      user: {
+        id: user.id,
+      },
+    };
 
-  const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET);
+    jwt.sign(
+      payload,
+      process.env.JWT_SECRET,
+      { expiresIn: "7d" },
+      (err, token) => {
+        if (err) throw err;
+        res.json({
+          token,
+          user: {
+            id: user.id,
+            name: user.name,
+            email: user.email,
+          },
+        });
+      },
+    );
+  } catch (err) {
+    console.error(err.message);
+    res.status(500).send("Server error");
+  }
+});
 
-  res.json({ token, user });
+// @route   GET api/auth/me
+// @desc    Get current user
+// @access  Private
+router.get("/me", auth, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).select("-password");
+    res.json(user);
+  } catch (err) {
+    console.error(err.message);
+    res.status(500).send("Server error");
+  }
 });
 
 module.exports = router;

@@ -12,7 +12,6 @@ import ReactFlow, {
 import "reactflow/dist/style.css";
 import { useAppStore } from "../../store/appStore";
 
-// Enhanced Node Component
 const FamilyMemberNode = ({ data }) => {
   const { person, onClick } = data;
   const [imageError, setImageError] = useState(false);
@@ -41,7 +40,6 @@ const FamilyMemberNode = ({ data }) => {
 
   return (
     <div className="bg-white rounded-2xl shadow-lg border-3 border-gray-300 hover:shadow-2xl transition-all">
-      {/* Parent Handles - 2 on top */}
       <Handle
         type="target"
         position={Position.Top}
@@ -57,8 +55,6 @@ const FamilyMemberNode = ({ data }) => {
         className="w-3 h-3 border-2 border-white"
       />
 
-      {/* Spouse Handles */}
-      {/* Spouse Handles */}
       <Handle
         type="source"
         position={Position.Right}
@@ -66,7 +62,6 @@ const FamilyMemberNode = ({ data }) => {
         style={{ top: "50%", background: "#10b981" }}
         className="w-3 h-3 border-2 border-white"
       />
-
       <Handle
         type="target"
         position={Position.Left}
@@ -75,7 +70,6 @@ const FamilyMemberNode = ({ data }) => {
         className="w-3 h-3 border-2 border-white"
       />
 
-      {/* Variable Children Handles */}
       {[...Array(5)].map((_, i) => (
         <Handle
           key={i}
@@ -145,7 +139,6 @@ const nodeTypes = {
   familyMember: FamilyMemberNode,
 };
 
-// Person Detail & Relationship Modal
 const PersonDetailModal = ({ familyId, person, onClose }) => {
   const {
     families,
@@ -171,7 +164,6 @@ const PersonDetailModal = ({ familyId, person, onClose }) => {
 
   const availableForRelation = members.filter((m) => {
     if (m.id === person.id) return false;
-
     if (relationType === "parent") {
       return !parents.find((p) => p.id === m.id) && parents.length < 2;
     } else if (relationType === "spouse") {
@@ -235,7 +227,6 @@ const PersonDetailModal = ({ familyId, person, onClose }) => {
         </div>
 
         <div className="p-6 space-y-6">
-          {/* Personal Details */}
           <div className="bg-gray-50 p-4 rounded-lg">
             <h3 className="font-semibold text-lg mb-3 text-gray-800">
               Personal Details
@@ -270,7 +261,6 @@ const PersonDetailModal = ({ familyId, person, onClose }) => {
             </div>
           </div>
 
-          {/* Add Relationship Section */}
           <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
             <h3 className="font-semibold mb-3 text-gray-800">
               ➕ Add New Relationship
@@ -318,13 +308,9 @@ const PersonDetailModal = ({ familyId, person, onClose }) => {
             </div>
           </div>
 
-          {/* Current Relationships */}
           <div className="space-y-4">
-            {/* Parents */}
             <div>
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="font-semibold text-gray-800">Parents</h3>
-              </div>
+              <h3 className="font-semibold text-gray-800 mb-2">Parents</h3>
               {parents.length === 0 ? (
                 <p className="text-gray-500 text-sm">No parents added</p>
               ) : (
@@ -352,7 +338,6 @@ const PersonDetailModal = ({ familyId, person, onClose }) => {
               )}
             </div>
 
-            {/* Spouse */}
             <div>
               <h3 className="font-semibold text-gray-800 mb-2">Spouse</h3>
               {!spouse ? (
@@ -375,7 +360,6 @@ const PersonDetailModal = ({ familyId, person, onClose }) => {
               )}
             </div>
 
-            {/* Children */}
             <div>
               <h3 className="font-semibold text-gray-800 mb-2">Children</h3>
               {children.length === 0 ? (
@@ -405,7 +389,6 @@ const PersonDetailModal = ({ familyId, person, onClose }) => {
               )}
             </div>
 
-            {/* Siblings (Auto-detected) */}
             {siblings.length > 0 && (
               <div>
                 <h3 className="font-semibold text-gray-800 mb-2">
@@ -430,7 +413,6 @@ const PersonDetailModal = ({ familyId, person, onClose }) => {
   );
 };
 
-// Main Family Tree Component
 export default function FamilyTree({ familyId }) {
   const { families } = useAppStore();
   const family = families.find((f) => f.id === familyId);
@@ -439,131 +421,149 @@ export default function FamilyTree({ familyId }) {
 
   const [selectedPerson, setSelectedPerson] = useState(null);
 
-  // Calculate layout - SHOW ALL MEMBERS
   const calculateLayout = useCallback(() => {
     if (members.length === 0) return { nodes: [], edges: [] };
 
     const nodes = [];
     const edges = [];
-    const generations = new Map();
-    const processed = new Set();
 
-    // Find root members (no parents)
-    // true roots = oldest generation (no one is parent OF them)
-    const roots = members.filter(
-      (m) =>
-        !relationships.some((r) => r.type === "parent" && r.to === m.id) &&
-        relationships.some((r) => r.type === "parent" && r.from === m.id),
-    );
+    const NODE_WIDTH = 180;
+    const NODE_HEIGHT = 150;
+    const HORIZONTAL_GAP = 120;
+    const VERTICAL_GAP = 180;
+    const COUPLE_GAP = 40;
 
-    // Assign generations
-    const assignGeneration = (person, level) => {
-      if (processed.has(person.id)) return;
-      processed.add(person.id);
+    // Build relationship maps
+    const childToParents = new Map();
+    const parentToChildren = new Map();
+    const spouseMap = new Map();
 
-      if (!generations.has(level)) generations.set(level, []);
-      generations.get(level).push(person);
-
-      // Find children
-      const children = relationships
-        .filter((r) => r.type === "parent" && r.from === person.id)
-        .map((r) => members.find((m) => m.id === r.to))
-        .filter(Boolean);
-
-      children.forEach((child) => {
-        if (!processed.has(child.id)) assignGeneration(child, level + 1);
-      });
-
-      // Process spouse at same level
-      const spouseRel = relationships.find(
-        (r) =>
-          r.type === "spouse" && (r.from === person.id || r.to === person.id),
-      );
-      if (spouseRel) {
-        const spouseId =
-          spouseRel.from === person.id ? spouseRel.to : spouseRel.from;
-        const spouse = members.find((m) => m.id === spouseId);
-        if (spouse && !processed.has(spouse.id)) {
-          assignGeneration(spouse, level);
+    relationships.forEach((rel) => {
+      if (rel.type === "parent") {
+        if (!childToParents.has(rel.to)) {
+          childToParents.set(rel.to, []);
         }
-      }
-    };
+        childToParents.get(rel.to).push(rel.from);
 
-    // Start with roots
-    roots.forEach((root) => assignGeneration(root, 0));
-
-    // Add any remaining members (disconnected) at generation 0
-    members.forEach((m) => {
-      if (!processed.has(m.id)) {
-        assignGeneration(m, 0);
+        if (!parentToChildren.has(rel.from)) {
+          parentToChildren.set(rel.from, []);
+        }
+        parentToChildren.get(rel.from).push(rel.to);
+      } else if (rel.type === "spouse") {
+        spouseMap.set(rel.from, rel.to);
+        spouseMap.set(rel.to, rel.from);
       }
     });
 
-    // Layout
-    const HORIZONTAL_SPACING = 280;
-    const VERTICAL_SPACING = 220;
-    const SPOUSE_OFFSET = 220;
+    // Find root generation (people with NO parents)
+    const roots = members.filter((m) => !childToParents.has(m.id));
 
-    generations.forEach((genMembers, level) => {
-      const positioned = new Set();
-      let xOffset = 0;
+    // Assign generations with proper depth tracking
+    const personLevel = new Map();
+    const generations = [];
 
-      genMembers.forEach((person) => {
-        if (positioned.has(person.id)) return;
+    const assignLevel = (personId, level) => {
+      if (personLevel.has(personId)) {
+        // If already assigned, ensure it's at correct depth (deeper wins)
+        const currentLevel = personLevel.get(personId);
+        if (level <= currentLevel) return;
+      }
 
-        const spouseRel = relationships.find(
-          (r) =>
-            r.type === "spouse" && (r.from === person.id || r.to === person.id),
-        );
-        const spouseId = spouseRel
-          ? spouseRel.from === person.id
-            ? spouseRel.to
-            : spouseRel.from
-          : null;
-        const spouse = spouseId ? members.find((m) => m.id === spouseId) : null;
+      personLevel.set(personId, level);
 
-        const childrenCount = relationships.filter(
-          (r) => r.type === "parent" && r.from === person.id,
-        ).length;
+      // Also assign spouse to same level
+      const spouseId = spouseMap.get(personId);
+      if (spouseId && !personLevel.has(spouseId)) {
+        personLevel.set(spouseId, level);
+      }
 
-        if (spouse && genMembers.includes(spouse)) {
-          // Position couple
-          const centerX = xOffset + SPOUSE_OFFSET / 2;
+      // Assign all children to next level
+      const children = parentToChildren.get(personId) || [];
+      children.forEach((childId) => {
+        assignLevel(childId, level + 1);
+      });
+    };
 
+    // Start from roots
+    roots.forEach((root) => assignLevel(root.id, 0));
+
+    // Handle disconnected members
+    members.forEach((m) => {
+      if (!personLevel.has(m.id)) {
+        assignLevel(m.id, 0);
+      }
+    });
+
+    // Group by generations with spouse pairing
+    const visited = new Set();
+    members.forEach((person) => {
+      if (visited.has(person.id)) return;
+
+      const level = personLevel.get(person.id);
+      if (!generations[level]) generations[level] = [];
+
+      const spouseId = spouseMap.get(person.id);
+      const spouse = spouseId ? members.find((m) => m.id === spouseId) : null;
+
+      if (spouse && !visited.has(spouse.id)) {
+        // Add as couple (put male first for consistency)
+        if (person.gender === "male") {
+          generations[level].push({ person, spouse });
+        } else {
+          generations[level].push({ person: spouse, spouse: person });
+        }
+        visited.add(person.id);
+        visited.add(spouse.id);
+      } else if (!visited.has(person.id)) {
+        generations[level].push({ person, spouse: null });
+        visited.add(person.id);
+      }
+    });
+
+    // Position nodes by generation
+    generations.forEach((genUnits, genLevel) => {
+      const y = genLevel * (NODE_HEIGHT + VERTICAL_GAP);
+
+      // Calculate total width
+      let totalWidth = 0;
+      genUnits.forEach((unit) => {
+        if (unit.spouse) {
+          totalWidth += NODE_WIDTH * 2 + COUPLE_GAP + HORIZONTAL_GAP;
+        } else {
+          totalWidth += NODE_WIDTH + HORIZONTAL_GAP;
+        }
+      });
+      totalWidth -= HORIZONTAL_GAP;
+
+      let currentX = -totalWidth / 2;
+
+      genUnits.forEach((unit) => {
+        const { person, spouse } = unit;
+
+        if (spouse) {
+          // Position couple side by side
           nodes.push({
             id: person.id,
             type: "familyMember",
-            position: { x: xOffset, y: level * VERTICAL_SPACING },
-            data: {
-              person,
-              onClick: setSelectedPerson,
-              childrenCount,
-              coupleCenter: centerX,
-            },
+            position: { x: currentX, y },
+            data: { person, onClick: setSelectedPerson },
           });
 
           nodes.push({
             id: spouse.id,
             type: "familyMember",
-            position: {
-              x: xOffset + SPOUSE_OFFSET,
-              y: level * VERTICAL_SPACING,
-            },
-            data: {
-              person: spouse,
-              onClick: setSelectedPerson,
-              childrenCount,
-              coupleCenter: centerX,
-            },
+            position: { x: currentX + NODE_WIDTH + COUPLE_GAP, y },
+            data: { person: spouse, onClick: setSelectedPerson },
           });
 
+          // Spouse connection
           edges.push({
             id: `spouse-${person.id}-${spouse.id}`,
             source: person.id,
             target: spouse.id,
             sourceHandle: "spouse-right",
             targetHandle: "spouse-left",
-            type: "smoothstep",
+            type: "straight",
             style: {
               stroke: "#10b981",
               strokeWidth: 3,
@@ -571,55 +571,36 @@ export default function FamilyTree({ familyId }) {
             },
           });
 
-          positioned.add(person.id);
-          positioned.add(spouse.id);
-          xOffset += SPOUSE_OFFSET + HORIZONTAL_SPACING;
-        } else if (!positioned.has(person.id)) {
+          currentX += NODE_WIDTH * 2 + COUPLE_GAP + HORIZONTAL_GAP;
+        } else {
+          // Single person
           nodes.push({
             id: person.id,
             type: "familyMember",
-            position: { x: xOffset, y: level * VERTICAL_SPACING },
-            data: {
-              person,
-              onClick: setSelectedPerson,
-              childrenCount,
-            },
+            position: { x: currentX, y },
+            data: { person, onClick: setSelectedPerson },
           });
-          positioned.add(person.id);
-          xOffset += HORIZONTAL_SPACING;
+
+          currentX += NODE_WIDTH + HORIZONTAL_GAP;
         }
       });
     });
 
-    // Create parent-child edges
-    // Create parent-child edges
+    // Create parent-child edges (parents ALWAYS above children)
     relationships.forEach((rel) => {
       if (rel.type === "parent") {
         const parent = members.find((m) => m.id === rel.from);
         const child = members.find((m) => m.id === rel.to);
 
         if (parent && child) {
-          const childIndex = relationships
-            .filter((r) => r.type === "parent" && r.from === rel.from)
-            .findIndex((r) => r.to === rel.to);
-
-          // Find spouse (for center alignment)
-          const spouseRel = relationships.find(
-            (r) =>
-              r.type === "spouse" && (r.from === rel.from || r.to === rel.from),
-          );
-
-          const spouseId = spouseRel
-            ? spouseRel.from === rel.from
-              ? spouseRel.to
-              : spouseRel.from
-            : null;
+          const siblings = parentToChildren.get(rel.from) || [];
+          const childIndex = siblings.indexOf(rel.to);
 
           edges.push({
             id: `parent-${rel.from}-${rel.to}`,
-            source: spouseId || rel.from,
+            source: rel.from,
             target: rel.to,
-            sourceHandle: `child-${childIndex}`,
+            sourceHandle: `child-${Math.min(childIndex, 4)}`,
             targetHandle:
               parent.gender === "male" ? "parent-right" : "parent-left",
             type: "smoothstep",
@@ -633,21 +614,6 @@ export default function FamilyTree({ familyId }) {
             },
           });
         }
-      }
-    });
-    // 🔥 Center children under couple midpoint
-    nodes.forEach((n) => {
-      if (n.data?.coupleCenter) {
-        const kids = relationships.filter(
-          (r) => r.type === "parent" && r.from === n.id,
-        );
-
-        kids.forEach((k, i) => {
-          const childNode = nodes.find((nn) => nn.id === k.to);
-          if (childNode) {
-            childNode.position.x = n.data.coupleCenter + i * 180 - 90;
-          }
-        });
       }
     });
 
@@ -685,7 +651,6 @@ export default function FamilyTree({ familyId }) {
 
   return (
     <div className="w-full h-full bg-white rounded-xl shadow-lg overflow-hidden flex flex-col">
-      {/* Header with Legend */}
       <div className="bg-gradient-to-r from-blue-50 to-purple-50 p-4 border-b">
         <h3 className="font-semibold text-gray-800 text-lg mb-3">
           Family Tree - Click any person to view details and manage
@@ -714,7 +679,6 @@ export default function FamilyTree({ familyId }) {
         </div>
       </div>
 
-      {/* ReactFlow Canvas */}
       <div className="flex-1">
         <ReactFlow
           nodes={nodes}
@@ -723,10 +687,13 @@ export default function FamilyTree({ familyId }) {
           onEdgesChange={onEdgesChange}
           nodeTypes={nodeTypes}
           fitView
-          fitViewOptions={{ padding: 0.2 }}
+          fitViewOptions={{ padding: 0.4, minZoom: 0.4, maxZoom: 1.2 }}
           nodesDraggable={true}
           nodesConnectable={false}
           elementsSelectable={true}
+          minZoom={0.2}
+          maxZoom={2}
+          defaultViewport={{ x: 0, y: 0, zoom: 0.8 }}
         >
           <Background
             color="#e5e7eb"
@@ -734,7 +701,7 @@ export default function FamilyTree({ familyId }) {
             size={1}
             style={{ backgroundColor: "#fafafa" }}
           />
-          <Controls />
+          <Controls showInteractive={false} />
           <MiniMap
             nodeColor={(node) => {
               const person = node.data.person;
@@ -743,11 +710,11 @@ export default function FamilyTree({ familyId }) {
               return "#6b7280";
             }}
             maskColor="rgb(240, 240, 240, 0.8)"
+            position="bottom-right"
           />
         </ReactFlow>
       </div>
 
-      {/* Person Detail Modal */}
       {selectedPerson && (
         <PersonDetailModal
           familyId={familyId}
