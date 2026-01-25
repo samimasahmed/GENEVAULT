@@ -4,17 +4,12 @@ import Login from "./Login";
 import Signup from "./Signup";
 import DashboardHome from "./Dashboard/DashboardHome";
 
-
-
-
 function App() {
   const [page, setPage] = useState("home");
 
   return (
     <>
-      {page === "home" && (
-        <Home goLogin={() => setPage("login")} />
-      )}
+      {page === "home" && <Home goLogin={() => setPage("login")} />}
 
       {page === "login" && (
         <Login
@@ -31,8 +26,7 @@ function App() {
         />
       )}
 
-      {page === "dashboard" && <DashboardHome />}
-
+      {page === "dashboard" && <DashboardHome goHome={() => setPage("home")} />}
     </>
   );
 }
