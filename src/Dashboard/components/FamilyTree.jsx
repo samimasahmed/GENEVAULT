@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, useEffect } from "react";
 import ReactFlow, {
   Background,
   Controls,
@@ -10,16 +10,11 @@ import ReactFlow, {
   Position,
 } from "reactflow";
 import "reactflow/dist/style.css";
+import { useAppStore } from "../../store/appStore";
 
-// Custom Node Component with dynamic handles
+// Enhanced Node Component
 const FamilyMemberNode = ({ data }) => {
-  const {
-    person,
-    onEdit,
-    parentsCount = 2,
-    childrenCount = 0,
-    hasSpouse,
-  } = data;
+  const { person, onClick } = data;
   const [imageError, setImageError] = useState(false);
 
   const getInitials = (name) => {
@@ -46,7 +41,7 @@ const FamilyMemberNode = ({ data }) => {
 
   return (
     <div className="bg-white rounded-2xl shadow-lg border-3 border-gray-300 hover:shadow-2xl transition-all">
-      {/* Parent Handles - 2 on top for mother and father */}
+      {/* Parent Handles - 2 on top */}
       <Handle
         type="target"
         position={Position.Top}
@@ -62,7 +57,7 @@ const FamilyMemberNode = ({ data }) => {
         className="w-3 h-3 border-2 border-white"
       />
 
-      {/* Spouse Handle - Left side */}
+      {/* Spouse Handles */}
       <Handle
         type="source"
         position={Position.Left}
@@ -70,8 +65,6 @@ const FamilyMemberNode = ({ data }) => {
         style={{ top: "50%", background: "#10b981" }}
         className="w-3 h-3 border-2 border-white"
       />
-
-      {/* Spouse Handle - Right side */}
       <Handle
         type="source"
         position={Position.Right}
@@ -80,15 +73,15 @@ const FamilyMemberNode = ({ data }) => {
         className="w-3 h-3 border-2 border-white"
       />
 
-      {/* Children Handles - Variable count on bottom */}
-      {[...Array(Math.max(childrenCount, 3))].map((_, i) => (
+      {/* Variable Children Handles */}
+      {[...Array(5)].map((_, i) => (
         <Handle
           key={i}
           type="source"
           position={Position.Bottom}
           id={`child-${i}`}
           style={{
-            left: `${20 + (60 / Math.max(childrenCount, 2)) * i}%`,
+            left: `${15 + (70 / 4) * i}%`,
             background: "#8b5cf6",
           }}
           className="w-3 h-3 border-2 border-white"
@@ -97,7 +90,7 @@ const FamilyMemberNode = ({ data }) => {
 
       <div
         className="flex flex-col items-center p-5 min-w-[160px] cursor-pointer"
-        onClick={() => onEdit && onEdit(person)}
+        onClick={() => onClick && onClick(person)}
       >
         {photoUrl && !imageError ? (
           <img
@@ -129,10 +122,10 @@ const FamilyMemberNode = ({ data }) => {
             }`}
           >
             {person.gender === "male"
-              ? "♂ Male"
+              ? "♂"
               : person.gender === "female"
-                ? "♀ Female"
-                : "⚬ Other"}
+                ? "♀"
+                : "⚬"}
           </div>
         )}
 
@@ -150,205 +143,39 @@ const nodeTypes = {
   familyMember: FamilyMemberNode,
 };
 
-// Edit Person Modal
-const EditPersonModal = ({ person, onSave, onClose, isNew }) => {
-  const [data, setData] = useState({ ...person });
-  const [photoPreview, setPhotoPreview] = useState(person.photo);
+// Person Detail & Relationship Modal
+const PersonDetailModal = ({ familyId, person, onClose }) => {
+  const {
+    families,
+    addRelationship,
+    removeRelationship,
+    getParents,
+    getChildren,
+    getSpouse,
+    getSiblings,
+  } = useAppStore();
 
-  const update = (field, value) => {
-    setData((prev) => ({ ...prev, [field]: value }));
-  };
+  const family = families.find((f) => f.id === familyId);
+  const members = family?.members || [];
+  const relationships = family?.relationships || [];
 
-  const handlePhotoChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      update("photo", file);
-      setPhotoPreview(URL.createObjectURL(file));
-    }
-  };
-
-  const handleSave = () => {
-    if (!data.name?.trim()) {
-      alert("Please enter a name");
-      return;
-    }
-    onSave(data);
-  };
-
-  return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-xl w-[500px] max-h-[90vh] overflow-y-auto shadow-2xl">
-        <div className="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between">
-          <h2 className="text-xl font-semibold">
-            {isNew ? "Add New Person" : "Edit Person"}
-          </h2>
-          <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 text-2xl"
-          >
-            ×
-          </button>
-        </div>
-
-        <div className="p-6 space-y-4">
-          {/* Photo Upload */}
-          <div className="flex flex-col items-center">
-            {photoPreview ? (
-              <img
-                src={photoPreview}
-                alt="Preview"
-                className="w-24 h-24 rounded-full object-cover mb-2"
-              />
-            ) : (
-              <div className="w-24 h-24 rounded-full bg-gray-200 flex items-center justify-center text-3xl mb-2">
-                📷
-              </div>
-            )}
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handlePhotoChange}
-              className="text-sm"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Full Name *
-            </label>
-            <input
-              className="w-full border border-gray-300 rounded-lg px-4 py-2"
-              placeholder="Enter full name"
-              value={data.name || ""}
-              onChange={(e) => update("name", e.target.value)}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Date of Birth
-              </label>
-              <input
-                type="date"
-                className="w-full border border-gray-300 rounded-lg px-4 py-2"
-                value={data.dob || ""}
-                onChange={(e) => update("dob", e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Gender
-              </label>
-              <select
-                className="w-full border border-gray-300 rounded-lg px-4 py-2"
-                value={data.gender || ""}
-                onChange={(e) => update("gender", e.target.value)}
-              >
-                <option value="">Select</option>
-                <option value="male">Male</option>
-                <option value="female">Female</option>
-                <option value="other">Other</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Height (cm)
-              </label>
-              <input
-                type="number"
-                className="w-full border border-gray-300 rounded-lg px-4 py-2"
-                value={data.height || ""}
-                onChange={(e) => update("height", e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Blood Type
-              </label>
-              <select
-                className="w-full border border-gray-300 rounded-lg px-4 py-2"
-                value={data.bloodType || ""}
-                onChange={(e) => update("bloodType", e.target.value)}
-              >
-                <option value="">Select</option>
-                <option value="A+">A+</option>
-                <option value="A-">A-</option>
-                <option value="B+">B+</option>
-                <option value="B-">B-</option>
-                <option value="AB+">AB+</option>
-                <option value="AB-">AB-</option>
-                <option value="O+">O+</option>
-                <option value="O-">O-</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <div className="sticky bottom-0 bg-gray-50 border-t px-6 py-4 flex justify-end gap-3">
-          <button
-            onClick={onClose}
-            className="px-5 py-2 border border-gray-300 rounded-lg hover:bg-gray-100"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleSave}
-            className="px-5 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-          >
-            {isNew ? "Add Person" : "Save Changes"}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-// Relationship Manager Modal
-const RelationshipModal = ({
-  person,
-  members,
-  relationships,
-  onAddRelation,
-  onClose,
-}) => {
   const [relationType, setRelationType] = useState("");
   const [targetPerson, setTargetPerson] = useState("");
 
-  const getExistingRelations = () => {
-    const parents = relationships
-      .filter((r) => r.type === "parent" && r.to === person.id)
-      .map((r) => r.from);
-    const children = relationships
-      .filter((r) => r.type === "parent" && r.from === person.id)
-      .map((r) => r.to);
-    const spouse = relationships.find(
-      (r) =>
-        r.type === "spouse" && (r.from === person.id || r.to === person.id),
-    );
-    const spouseId = spouse
-      ? spouse.from === person.id
-        ? spouse.to
-        : spouse.from
-      : null;
-
-    return { parents, children, spouseId };
-  };
-
-  const { parents, children, spouseId } = getExistingRelations();
+  const parents = getParents(familyId, person.id);
+  const children = getChildren(familyId, person.id);
+  const spouse = getSpouse(familyId, person.id);
+  const siblings = getSiblings(familyId, person.id);
 
   const availableForRelation = members.filter((m) => {
     if (m.id === person.id) return false;
 
     if (relationType === "parent") {
-      return !parents.includes(m.id) && parents.length < 2;
+      return !parents.find((p) => p.id === m.id) && parents.length < 2;
     } else if (relationType === "spouse") {
-      return !spouseId;
+      return !spouse;
     } else if (relationType === "child") {
-      return !children.includes(m.id);
+      return !children.find((c) => c.id === m.id);
     }
     return true;
   });
@@ -360,45 +187,42 @@ const RelationshipModal = ({
     }
 
     if (relationType === "parent") {
-      onAddRelation({ from: targetPerson, to: person.id, type: "parent" });
+      addRelationship(familyId, targetPerson, person.id, "parent");
     } else if (relationType === "child") {
-      onAddRelation({ from: person.id, to: targetPerson, type: "parent" });
+      addRelationship(familyId, person.id, targetPerson, "parent");
     } else if (relationType === "spouse") {
-      onAddRelation({ from: person.id, to: targetPerson, type: "spouse" });
+      addRelationship(familyId, person.id, targetPerson, "spouse");
     }
 
     setRelationType("");
     setTargetPerson("");
   };
 
-  const currentRelations = [
-    ...parents.map((id) => ({
-      id,
-      type: "parent",
-      name: members.find((m) => m.id === id)?.name,
-    })),
-    ...children.map((id) => ({
-      id,
-      type: "child",
-      name: members.find((m) => m.id === id)?.name,
-    })),
-    ...(spouseId
-      ? [
-          {
-            id: spouseId,
-            type: "spouse",
-            name: members.find((m) => m.id === spouseId)?.name,
-          },
-        ]
-      : []),
-  ];
+  const getRelationshipId = (fromId, toId, type) => {
+    return relationships.find(
+      (r) =>
+        r.type === type &&
+        ((r.from === fromId && r.to === toId) ||
+          (r.from === toId && r.to === fromId)),
+    )?.id;
+  };
+
+  const age =
+    person.dob && Math.floor((new Date() - new Date(person.dob)) / 31557600000);
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-xl w-[600px] max-h-[80vh] overflow-y-auto shadow-2xl">
+      <div className="bg-white rounded-xl w-[700px] max-h-[85vh] overflow-y-auto shadow-2xl">
         <div className="bg-gradient-to-r from-blue-500 to-purple-600 text-white p-6 rounded-t-xl">
           <div className="flex items-center justify-between">
-            <h2 className="text-2xl font-bold">{person.name}</h2>
+            <div>
+              <h2 className="text-2xl font-bold">{person.name}</h2>
+              {person.gender && (
+                <div className="text-sm mt-1 opacity-90 capitalize">
+                  {person.gender}
+                </div>
+              )}
+            </div>
             <button
               onClick={onClose}
               className="text-white hover:bg-white/20 rounded-full w-8 h-8 flex items-center justify-center text-2xl"
@@ -409,12 +233,49 @@ const RelationshipModal = ({
         </div>
 
         <div className="p-6 space-y-6">
-          {/* Add New Relationship */}
+          {/* Personal Details */}
           <div className="bg-gray-50 p-4 rounded-lg">
-            <h3 className="font-semibold mb-3">Add Relationship</h3>
+            <h3 className="font-semibold text-lg mb-3 text-gray-800">
+              Personal Details
+            </h3>
+            <div className="grid grid-cols-2 gap-4 text-sm">
+              {age && (
+                <div>
+                  <span className="text-gray-600">Age:</span>
+                  <span className="ml-2 font-medium">{age} years</span>
+                </div>
+              )}
+              {person.dob && (
+                <div>
+                  <span className="text-gray-600">Date of Birth:</span>
+                  <span className="ml-2 font-medium">
+                    {new Date(person.dob).toLocaleDateString()}
+                  </span>
+                </div>
+              )}
+              {person.height && (
+                <div>
+                  <span className="text-gray-600">Height:</span>
+                  <span className="ml-2 font-medium">{person.height} cm</span>
+                </div>
+              )}
+              {person.bloodType && (
+                <div>
+                  <span className="text-gray-600">Blood Type:</span>
+                  <span className="ml-2 font-medium">{person.bloodType}</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Add Relationship Section */}
+          <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
+            <h3 className="font-semibold mb-3 text-gray-800">
+              ➕ Add New Relationship
+            </h3>
             <div className="grid grid-cols-3 gap-3">
               <select
-                className="border border-gray-300 rounded-lg px-3 py-2"
+                className="border border-gray-300 rounded-lg px-3 py-2 text-sm"
                 value={relationType}
                 onChange={(e) => {
                   setRelationType(e.target.value);
@@ -425,14 +286,14 @@ const RelationshipModal = ({
                 <option value="parent" disabled={parents.length >= 2}>
                   Add Parent
                 </option>
-                <option value="spouse" disabled={!!spouseId}>
+                <option value="spouse" disabled={!!spouse}>
                   Add Spouse
                 </option>
                 <option value="child">Add Child</option>
               </select>
 
               <select
-                className="border border-gray-300 rounded-lg px-3 py-2"
+                className="border border-gray-300 rounded-lg px-3 py-2 text-sm"
                 value={targetPerson}
                 onChange={(e) => setTargetPerson(e.target.value)}
                 disabled={!relationType}
@@ -448,7 +309,7 @@ const RelationshipModal = ({
               <button
                 onClick={handleAdd}
                 disabled={!relationType || !targetPerson}
-                className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:bg-gray-300"
+                className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:bg-gray-300 text-sm font-medium"
               >
                 Add
               </button>
@@ -456,35 +317,108 @@ const RelationshipModal = ({
           </div>
 
           {/* Current Relationships */}
-          <div>
-            <h3 className="font-semibold mb-3">Current Relationships</h3>
-            {currentRelations.length === 0 ? (
-              <p className="text-gray-500 text-sm">No relationships yet</p>
-            ) : (
-              <div className="space-y-2">
-                {currentRelations.map((rel, idx) => (
-                  <div
-                    key={idx}
-                    className={`p-3 rounded-lg ${
-                      rel.type === "parent"
-                        ? "bg-blue-50"
-                        : rel.type === "child"
-                          ? "bg-purple-50"
-                          : "bg-green-50"
-                    }`}
-                  >
-                    <span className="font-medium">{rel.name}</span>
-                    <span className="text-sm text-gray-600 ml-2">
-                      (
-                      {rel.type === "parent"
-                        ? "Parent"
-                        : rel.type === "child"
-                          ? "Child"
-                          : "Spouse"}
+          <div className="space-y-4">
+            {/* Parents */}
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="font-semibold text-gray-800">Parents</h3>
+              </div>
+              {parents.length === 0 ? (
+                <p className="text-gray-500 text-sm">No parents added</p>
+              ) : (
+                <div className="space-y-2">
+                  {parents.map((parent) => (
+                    <div
+                      key={parent.id}
+                      className="flex items-center justify-between bg-blue-50 p-3 rounded-lg"
+                    >
+                      <span className="font-medium">{parent.name}</span>
+                      <button
+                        onClick={() =>
+                          removeRelationship(
+                            familyId,
+                            getRelationshipId(parent.id, person.id, "parent"),
+                          )
+                        }
+                        className="text-red-500 hover:text-red-700 text-sm"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Spouse */}
+            <div>
+              <h3 className="font-semibold text-gray-800 mb-2">Spouse</h3>
+              {!spouse ? (
+                <p className="text-gray-500 text-sm">No spouse added</p>
+              ) : (
+                <div className="flex items-center justify-between bg-green-50 p-3 rounded-lg">
+                  <span className="font-medium">{spouse.name}</span>
+                  <button
+                    onClick={() =>
+                      removeRelationship(
+                        familyId,
+                        getRelationshipId(person.id, spouse.id, "spouse"),
                       )
-                    </span>
-                  </div>
-                ))}
+                    }
+                    className="text-red-500 hover:text-red-700 text-sm"
+                  >
+                    Remove
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Children */}
+            <div>
+              <h3 className="font-semibold text-gray-800 mb-2">Children</h3>
+              {children.length === 0 ? (
+                <p className="text-gray-500 text-sm">No children added</p>
+              ) : (
+                <div className="space-y-2">
+                  {children.map((child) => (
+                    <div
+                      key={child.id}
+                      className="flex items-center justify-between bg-purple-50 p-3 rounded-lg"
+                    >
+                      <span className="font-medium">{child.name}</span>
+                      <button
+                        onClick={() =>
+                          removeRelationship(
+                            familyId,
+                            getRelationshipId(person.id, child.id, "parent"),
+                          )
+                        }
+                        className="text-red-500 hover:text-red-700 text-sm"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Siblings (Auto-detected) */}
+            {siblings.length > 0 && (
+              <div>
+                <h3 className="font-semibold text-gray-800 mb-2">
+                  Siblings (Auto-detected)
+                </h3>
+                <div className="space-y-2">
+                  {siblings.map((sibling) => (
+                    <div
+                      key={sibling.id}
+                      className="bg-gray-50 p-3 rounded-lg font-medium"
+                    >
+                      {sibling.name}
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>
@@ -495,13 +429,15 @@ const RelationshipModal = ({
 };
 
 // Main Family Tree Component
-export default function InteractiveFamilyTree() {
-  const [members, setMembers] = useState([]);
-  const [relationships, setRelationships] = useState([]);
-  const [editingPerson, setEditingPerson] = useState(null);
-  const [relationshipPerson, setRelationshipPerson] = useState(null);
+export default function FamilyTree({ familyId }) {
+  const { families } = useAppStore();
+  const family = families.find((f) => f.id === familyId);
+  const members = family?.members || [];
+  const relationships = family?.relationships || [];
 
-  // Calculate layout
+  const [selectedPerson, setSelectedPerson] = useState(null);
+
+  // Calculate layout - SHOW ALL MEMBERS
   const calculateLayout = useCallback(() => {
     if (members.length === 0) return { nodes: [], edges: [] };
 
@@ -548,9 +484,14 @@ export default function InteractiveFamilyTree() {
       }
     };
 
+    // Start with roots
     roots.forEach((root) => assignGeneration(root, 0));
+
+    // Add any remaining members (disconnected) at generation 0
     members.forEach((m) => {
-      if (!processed.has(m.id)) assignGeneration(m, 0);
+      if (!processed.has(m.id)) {
+        assignGeneration(m, 0);
+      }
     });
 
     // Layout
@@ -588,9 +529,8 @@ export default function InteractiveFamilyTree() {
             position: { x: xOffset, y: level * VERTICAL_SPACING },
             data: {
               person,
-              onEdit: setEditingPerson,
+              onClick: setSelectedPerson,
               childrenCount,
-              hasSpouse: true,
             },
           });
 
@@ -603,11 +543,10 @@ export default function InteractiveFamilyTree() {
             },
             data: {
               person: spouse,
-              onEdit: setEditingPerson,
+              onClick: setSelectedPerson,
               childrenCount: relationships.filter(
                 (r) => r.type === "parent" && r.from === spouse.id,
               ).length,
-              hasSpouse: true,
             },
           });
 
@@ -636,9 +575,8 @@ export default function InteractiveFamilyTree() {
             position: { x: xOffset, y: level * VERTICAL_SPACING },
             data: {
               person,
-              onEdit: setEditingPerson,
+              onClick: setSelectedPerson,
               childrenCount,
-              hasSpouse: false,
             },
           });
           positioned.add(person.id);
@@ -648,7 +586,7 @@ export default function InteractiveFamilyTree() {
     });
 
     // Create parent-child edges
-    relationships.forEach((rel, idx) => {
+    relationships.forEach((rel) => {
       if (rel.type === "parent") {
         const parent = members.find((m) => m.id === rel.from);
         const child = members.find((m) => m.id === rel.to);
@@ -690,70 +628,36 @@ export default function InteractiveFamilyTree() {
   const [nodes, setNodes, onNodesChange] = useNodesState(layoutNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(layoutEdges);
 
-  // Update nodes when layout changes
-  useMemo(() => {
+  useEffect(() => {
     setNodes(layoutNodes);
     setEdges(layoutEdges);
   }, [layoutNodes, layoutEdges, setNodes, setEdges]);
 
-  const addPerson = (personData) => {
-    const newPerson = {
-      ...personData,
-      id: crypto.randomUUID(),
-    };
-    setMembers((prev) => [...prev, newPerson]);
-    setEditingPerson(null);
-  };
-
-  const updatePerson = (personData) => {
-    setMembers((prev) =>
-      prev.map((m) => (m.id === personData.id ? personData : m)),
-    );
-    setEditingPerson(null);
-  };
-
-  const addRelationship = (relation) => {
-    const newRelation = {
-      ...relation,
-      id: crypto.randomUUID(),
-    };
-    setRelationships((prev) => [...prev, newRelation]);
-  };
-
-  return (
-    <div className="w-full h-screen flex flex-col bg-gray-50">
-      {/* Header */}
-      <div className="bg-white border-b shadow-sm p-4 flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-800">
-            Interactive Family Tree
-          </h1>
-          <p className="text-sm text-gray-600">
-            Click nodes to edit or add relationships
+  if (members.length === 0) {
+    return (
+      <div className="w-full h-full flex items-center justify-center bg-white rounded-xl shadow-lg">
+        <div className="text-center p-12">
+          <div className="text-6xl mb-4">🌳</div>
+          <h3 className="text-xl font-semibold text-gray-800 mb-2">
+            No Family Members Yet
+          </h3>
+          <p className="text-gray-600">
+            Go to the "People" tab to add family members first
           </p>
         </div>
-        <div className="flex gap-3">
-          <button
-            onClick={() =>
-              setEditingPerson({ name: "", gender: "", dob: "", photo: null })
-            }
-            className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 flex items-center gap-2"
-          >
-            <span>➕</span> Add Person
-          </button>
-          <button
-            onClick={() => setRelationshipPerson(members[0])}
-            disabled={members.length < 2}
-            className="bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 disabled:bg-gray-300 flex items-center gap-2"
-          >
-            <span>🔗</span> Manage Relations
-          </button>
-        </div>
       </div>
+    );
+  }
 
-      {/* Legend */}
-      <div className="bg-gradient-to-r from-blue-50 to-purple-50 p-3 border-b">
-        <div className="flex gap-6 text-sm justify-center">
+  return (
+    <div className="w-full h-full bg-white rounded-xl shadow-lg overflow-hidden flex flex-col">
+      {/* Header with Legend */}
+      <div className="bg-gradient-to-r from-blue-50 to-purple-50 p-4 border-b">
+        <h3 className="font-semibold text-gray-800 text-lg mb-3">
+          Family Tree - Click any person to view details and manage
+          relationships
+        </h3>
+        <div className="flex gap-6 text-sm">
           <div className="flex items-center gap-2">
             <div className="w-12 h-0.5 bg-blue-500"></div>
             <span className="text-gray-700 font-medium">Father → Child</span>
@@ -764,83 +668,57 @@ export default function InteractiveFamilyTree() {
           </div>
           <div className="flex items-center gap-2">
             <div
-              className="w-12 h-0.5 bg-green-500"
+              className="w-12 h-0.5"
               style={{
                 backgroundImage:
                   "repeating-linear-gradient(to right, #10b981 0, #10b981 4px, transparent 4px, transparent 8px)",
+                backgroundSize: "8px 2px",
               }}
             ></div>
-            <span className="text-gray-700 font-medium">Spouse ↔ Spouse</span>
+            <span className="text-gray-700 font-medium">Spouse</span>
           </div>
         </div>
       </div>
 
-      {/* Tree Canvas */}
+      {/* ReactFlow Canvas */}
       <div className="flex-1">
-        {members.length === 0 ? (
-          <div className="w-full h-full flex items-center justify-center">
-            <div className="text-center">
-              <div className="text-6xl mb-4">🌳</div>
-              <h3 className="text-xl font-semibold text-gray-800 mb-2">
-                No Family Members Yet
-              </h3>
-              <p className="text-gray-600 mb-4">
-                Click "Add Person" to start building your family tree
-              </p>
-            </div>
-          </div>
-        ) : (
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            nodeTypes={nodeTypes}
-            fitView
-            fitViewOptions={{ padding: 0.2 }}
-            nodesDraggable={true}
-            nodesConnectable={false}
-            onNodeDoubleClick={(_, node) =>
-              setRelationshipPerson(node.data.person)
-            }
-          >
-            <Background
-              color="#e5e7eb"
-              gap={20}
-              size={1}
-              style={{ backgroundColor: "#fafafa" }}
-            />
-            <Controls />
-            <MiniMap
-              nodeColor={(node) => {
-                const person = node.data.person;
-                if (person.gender === "male") return "#3b82f6";
-                if (person.gender === "female") return "#ec4899";
-                return "#6b7280";
-              }}
-              maskColor="rgb(240, 240, 240, 0.8)"
-            />
-          </ReactFlow>
-        )}
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          nodeTypes={nodeTypes}
+          fitView
+          fitViewOptions={{ padding: 0.2 }}
+          nodesDraggable={true}
+          nodesConnectable={false}
+          elementsSelectable={true}
+        >
+          <Background
+            color="#e5e7eb"
+            gap={20}
+            size={1}
+            style={{ backgroundColor: "#fafafa" }}
+          />
+          <Controls />
+          <MiniMap
+            nodeColor={(node) => {
+              const person = node.data.person;
+              if (person.gender === "male") return "#3b82f6";
+              if (person.gender === "female") return "#ec4899";
+              return "#6b7280";
+            }}
+            maskColor="rgb(240, 240, 240, 0.8)"
+          />
+        </ReactFlow>
       </div>
 
-      {/* Modals */}
-      {editingPerson && (
-        <EditPersonModal
-          person={editingPerson}
-          onSave={editingPerson.id ? updatePerson : addPerson}
-          onClose={() => setEditingPerson(null)}
-          isNew={!editingPerson.id}
-        />
-      )}
-
-      {relationshipPerson && (
-        <RelationshipModal
-          person={relationshipPerson}
-          members={members}
-          relationships={relationships}
-          onAddRelation={addRelationship}
-          onClose={() => setRelationshipPerson(null)}
+      {/* Person Detail Modal */}
+      {selectedPerson && (
+        <PersonDetailModal
+          familyId={familyId}
+          person={selectedPerson}
+          onClose={() => setSelectedPerson(null)}
         />
       )}
     </div>

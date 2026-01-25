@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useAppStore } from "../../store/appStore";
 
-export default function EditPersonModal({ familyId, person, onClose, isNew }) {
+export default function EditPersonModal({ familyId, person, onClose, isNew, onAdded }) {
   const { addMember, updateMember } = useAppStore();
   const [data, setData] = useState({ ...person });
 
@@ -16,7 +16,8 @@ export default function EditPersonModal({ familyId, person, onClose, isNew }) {
     }
 
     if (isNew) {
-      addMember(familyId, data);
+      const id = addMember(familyId, data);
+      onAdded?.(id);
     } else {
       updateMember(familyId, person.id, data);
     }

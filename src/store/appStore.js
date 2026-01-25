@@ -42,23 +42,17 @@ export const useAppStore = create(
         return state.families.find((f) => f.id === state.activeFamilyId);
       },
 
-      addMember: (familyId, member) =>
+      addMember: (familyId, member) => {
+        const id = crypto.randomUUID();
         set((state) => ({
           families: state.families.map((f) =>
             f.id === familyId
-              ? {
-                  ...f,
-                  members: [
-                    ...f.members,
-                    {
-                      ...member,
-                      id: crypto.randomUUID(),
-                    },
-                  ],
-                }
+              ? { ...f, members: [...f.members, { ...member, id }] }
               : f,
           ),
-        })),
+        }));
+        return id;
+      },
 
       updateMember: (familyId, memberId, updates) =>
         set((state) => ({
