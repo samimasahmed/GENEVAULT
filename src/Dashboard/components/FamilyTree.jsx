@@ -58,17 +58,19 @@ const FamilyMemberNode = ({ data }) => {
       />
 
       {/* Spouse Handles */}
-      <Handle
-        type="source"
-        position={Position.Left}
-        id="spouse-left"
-        style={{ top: "50%", background: "#10b981" }}
-        className="w-3 h-3 border-2 border-white"
-      />
+      {/* Spouse Handles */}
       <Handle
         type="source"
         position={Position.Right}
         id="spouse-right"
+        style={{ top: "50%", background: "#10b981" }}
+        className="w-3 h-3 border-2 border-white"
+      />
+
+      <Handle
+        type="target"
+        position={Position.Left}
+        id="spouse-left"
         style={{ top: "50%", background: "#10b981" }}
         className="w-3 h-3 border-2 border-white"
       />
@@ -447,8 +449,11 @@ export default function FamilyTree({ familyId }) {
     const processed = new Set();
 
     // Find root members (no parents)
+    // true roots = oldest generation (no one is parent OF them)
     const roots = members.filter(
-      (m) => !relationships.some((r) => r.type === "parent" && r.to === m.id),
+      (m) =>
+        !relationships.some((r) => r.type === "parent" && r.to === m.id) &&
+        relationships.some((r) => r.type === "parent" && r.from === m.id),
     );
 
     // Assign generations
@@ -495,9 +500,9 @@ export default function FamilyTree({ familyId }) {
     });
 
     // Layout
-    const HORIZONTAL_SPACING = 250;
-    const VERTICAL_SPACING = 200;
-    const SPOUSE_OFFSET = 200;
+    const HORIZONTAL_SPACING = 280;
+    const VERTICAL_SPACING = 220;
+    const SPOUSE_OFFSET = 220;
 
     generations.forEach((genMembers, level) => {
       const positioned = new Set();
@@ -523,6 +528,8 @@ export default function FamilyTree({ familyId }) {
 
         if (spouse && genMembers.includes(spouse)) {
           // Position couple
+          const centerX = xOffset + SPOUSE_OFFSET / 2;
+
           nodes.push({
             id: person.id,
             type: "familyMember",
@@ -531,6 +538,7 @@ export default function FamilyTree({ familyId }) {
               person,
               onClick: setSelectedPerson,
               childrenCount,
+              coupleCenter: centerX,
             },
           });
 
@@ -544,20 +552,18 @@ export default function FamilyTree({ familyId }) {
             data: {
               person: spouse,
               onClick: setSelectedPerson,
-              childrenCount: relationships.filter(
-                (r) => r.type === "parent" && r.from === spouse.id,
-              ).length,
+              childrenCount,
+              coupleCenter: centerX,
             },
           });
 
-          // Spouse edge
           edges.push({
             id: `spouse-${person.id}-${spouse.id}`,
             source: person.id,
             target: spouse.id,
             sourceHandle: "spouse-right",
             targetHandle: "spouse-left",
-            type: "straight",
+            type: "smoothstep",
             style: {
               stroke: "#10b981",
               strokeWidth: 3,
@@ -586,6 +592,7 @@ export default function FamilyTree({ familyId }) {
     });
 
     // Create parent-child edges
+    // Create parent-child edges
     relationships.forEach((rel) => {
       if (rel.type === "parent") {
         const parent = members.find((m) => m.id === rel.from);
@@ -596,9 +603,21 @@ export default function FamilyTree({ familyId }) {
             .filter((r) => r.type === "parent" && r.from === rel.from)
             .findIndex((r) => r.to === rel.to);
 
+          // Find spouse (for center alignment)
+          const spouseRel = relationships.find(
+            (r) =>
+              r.type === "spouse" && (r.from === rel.from || r.to === rel.from),
+          );
+
+          const spouseId = spouseRel
+            ? spouseRel.from === rel.from
+              ? spouseRel.to
+              : spouseRel.from
+            : null;
+
           edges.push({
             id: `parent-${rel.from}-${rel.to}`,
-            source: rel.from,
+            source: spouseId || rel.from,
             target: rel.to,
             sourceHandle: `child-${childIndex}`,
             targetHandle:
@@ -614,6 +633,21 @@ export default function FamilyTree({ familyId }) {
             },
           });
         }
+      }
+    });
+    // 🔥 Center children under couple midpoint
+    nodes.forEach((n) => {
+      if (n.data?.coupleCenter) {
+        const kids = relationships.filter(
+          (r) => r.type === "parent" && r.from === n.id,
+        );
+
+        kids.forEach((k, i) => {
+          const childNode = nodes.find((nn) => nn.id === k.to);
+          if (childNode) {
+            childNode.position.x = n.data.coupleCenter + i * 180 - 90;
+          }
+        });
       }
     });
 
