@@ -1,127 +1,67 @@
 const express = require("express");
 const router = express.Router();
-const Family = require("../models/Family");
 const auth = require("../middleware/auth");
+const familyService = require("../services/familyService");
 
-// @route   GET api/families
-// @desc    Get all families for user
-// @access  Private
-router.get("/", auth, async (req, res) => {
+// GET api/families
+router.get("/", auth, async (req, res, next) => {
   try {
-    const families = await Family.find({ userId: req.user.id }).sort({
-      createdAt: -1,
-    });
+    const families = await familyService.getByUserId(req.user.id);
     res.json(families);
   } catch (err) {
-    console.error(err.message);
-    res.status(500).send("Server error");
+    next(err);
   }
 });
 
-// @route   GET api/families/:id
-// @desc    Get family by ID
-// @access  Private
-router.get("/:id", auth, async (req, res) => {
+// GET api/families/:id
+router.get("/:id", auth, async (req, res, next) => {
   try {
-    const family = await Family.findById(req.params.id);
-
-    if (!family) {
-      return res.status(404).json({ msg: "Family not found" });
-    }
-
-    // Check if user owns this family
-    if (family.userId.toString() !== req.user.id) {
-      return res.status(401).json({ msg: "Not authorized" });
-    }
-
+    const family = await familyService.getById(req.params.id, req.user.id);
     res.json(family);
   } catch (err) {
-    console.error(err.message);
-    if (err.kind === "ObjectId") {
-      return res.status(404).json({ msg: "Family not found" });
-    }
-    res.status(500).send("Server error");
+    next(err);
   }
 });
 
-// @route   POST api/families
-// @desc    Create a family
-// @access  Private
-router.post("/", auth, async (req, res) => {
-  const { name } = req.body;
+// POST api/families
+router.post("/", auth, async (req, res, next) => {
+  const { name, members } = req.body;
+
+  if (!name) {
+    return res.status(400).json({ msg: "Please include a family name" });
+  }
 
   try {
-    const newFamily = new Family({
-      name,
-      userId: req.user.id,
-      members: [],
-      relationships: [],
-    });
-
-    const family = await newFamily.save();
+    const family = await familyService.create(req.user.id, { name, members });
     res.json(family);
   } catch (err) {
-    console.error(err.message);
-    res.status(500).send("Server error");
+    next(err);
   }
 });
 
-// @route   PUT api/families/:id
-// @desc    Update entire family (members + relationships)
-// @access  Private
-router.put("/:id", auth, async (req, res) => {
+// PUT api/families/:id
+router.put("/:id", auth, async (req, res, next) => {
   const { name, members, relationships } = req.body;
 
   try {
-    let family = await Family.findById(req.params.id);
-
-    if (!family) {
-      return res.status(404).json({ msg: "Family not found" });
-    }
-
-    // Check if user owns this family
-    if (family.userId.toString() !== req.user.id) {
-      return res.status(401).json({ msg: "Not authorized" });
-    }
-
-    // Update fields
-    if (name) family.name = name;
-    if (members) family.members = members;
-    if (relationships) family.relationships = relationships;
-    family.updatedAt = Date.now();
-
-    await family.save();
-    res.json(family);
+    const updated = await familyService.update(req.params.id, req.user.id, {
+      name,
+      members,
+      relationships,
+    });
+    res.json(updated);
   } catch (err) {
-    console.error(err.message);
-    res.status(500).send("Server error");
+    next(err);
   }
 });
 
-// @route   DELETE api/families/:id
-// @desc    Delete a family
-// @access  Private
-router.delete("/:id", auth, async (req, res) => {
+// DELETE api/families/:id
+router.delete("/:id", auth, async (req, res, next) => {
   try {
-    const family = await Family.findById(req.params.id);
-
-    if (!family) {
-      return res.status(404).json({ msg: "Family not found" });
-    }
-
-    // Check if user owns this family
-    if (family.userId.toString() !== req.user.id) {
-      return res.status(401).json({ msg: "Not authorized" });
-    }
-
-    await Family.findByIdAndDelete(req.params.id);
+    await familyService.remove(req.params.id, req.user.id);
     res.json({ msg: "Family removed" });
   } catch (err) {
-    console.error(err.message);
-    if (err.kind === "ObjectId") {
-      return res.status(404).json({ msg: "Family not found" });
-    }
-    res.status(500).send("Server error");
+    next(err);
   }
 });
 

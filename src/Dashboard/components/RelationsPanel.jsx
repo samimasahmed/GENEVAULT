@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAppStore } from "../../store/appStore";
 import EditPersonModal from "./EditPersonModal";
+import { motion, AnimatePresence } from "framer-motion";
 
 const ADD_NEW = "__add_new__";
 
@@ -10,32 +11,32 @@ export default function RelationsPanel({ familyId }) {
   const members = family?.members || [];
   const relationships = family?.relationships || [];
 
-  // Set parents form
+  const [activeTab, setActiveTab] = useState("parents");
+  const [addPersonFor, setAddPersonFor] = useState(null);
+
+  // Form state
   const [childSelect, setChildSelect] = useState("");
   const [fatherSelect, setFatherSelect] = useState("");
   const [motherSelect, setMotherSelect] = useState("");
-
-  // Spouse form
   const [personSelect, setPersonSelect] = useState("");
   const [spouseSelect, setSpouseSelect] = useState("");
-
-  // Add child form
   const [parent1Select, setParent1Select] = useState("");
   const [parent2Select, setParent2Select] = useState("");
   const [childForParentSelect, setChildForParentSelect] = useState("");
 
-  // Add-new-person flow: { role: 'father'|'mother'|'spouse'|'child', childId?, personId?, parentIds? }
-  const [addPersonFor, setAddPersonFor] = useState(null);
+  const [successMsg, setSuccessMsg] = useState("");
 
   const getPerson = (id) => members.find((m) => m.id === id);
   const getPersonName = (id) => getPerson(id)?.name || "Unknown";
 
+  const showSuccess = (msg) => {
+    setSuccessMsg(msg);
+    setTimeout(() => setSuccessMsg(""), 3000);
+  };
+
   const findParentRel = (childId, gender) =>
     relationships.find(
-      (r) =>
-        r.type === "parent" &&
-        r.to === childId &&
-        getPerson(r.from)?.gender === gender,
+      (r) => r.type === "parent" && r.to === childId && getPerson(r.from)?.gender === gender,
     );
 
   const setFather = (childId, fatherId) => {
@@ -51,126 +52,81 @@ export default function RelationsPanel({ familyId }) {
   };
 
   const handleSetParentsApply = () => {
-    if (!childSelect) {
-      alert("Select a child first");
-      return;
-    }
+    if (!childSelect) return;
     if (fatherSelect && fatherSelect !== ADD_NEW) setFather(childSelect, fatherSelect);
     else if (fatherSelect === "") setFather(childSelect, null);
-
     if (motherSelect && motherSelect !== ADD_NEW) setMother(childSelect, motherSelect);
     else if (motherSelect === "") setMother(childSelect, null);
-
-    setFatherSelect("");
-    setMotherSelect("");
+    showSuccess(`Parents updated for ${getPersonName(childSelect)}`);
+    setChildSelect(""); setFatherSelect(""); setMotherSelect("");
   };
 
   const handleFatherChange = (v) => {
-    setFatherSelect(v);
     if (v === ADD_NEW) {
-      if (!childSelect) {
-        alert("Select a child first");
-        setFatherSelect("");
-        return;
-      }
+      if (!childSelect) return;
       setAddPersonFor({ role: "father", childId: childSelect });
-      setFatherSelect("");
+    } else {
+      setFatherSelect(v);
     }
   };
 
   const handleMotherChange = (v) => {
-    setMotherSelect(v);
     if (v === ADD_NEW) {
-      if (!childSelect) {
-        alert("Select a child first");
-        setMotherSelect("");
-        return;
-      }
+      if (!childSelect) return;
       setAddPersonFor({ role: "mother", childId: childSelect });
-      setMotherSelect("");
+    } else {
+      setMotherSelect(v);
     }
   };
 
   const handleLinkSpouse = () => {
-    if (!personSelect || !spouseSelect || spouseSelect === ADD_NEW) {
-      alert("Select both people");
-      return;
-    }
+    if (!personSelect || !spouseSelect) return;
     const exists = relationships.some(
-      (r) =>
-        r.type === "spouse" &&
-        ((r.from === personSelect && r.to === spouseSelect) ||
-          (r.from === spouseSelect && r.to === personSelect)),
+      (r) => r.type === "spouse" && ((r.from === personSelect && r.to === spouseSelect) || (r.from === spouseSelect && r.to === personSelect)),
     );
-    if (exists) {
-      alert("Already linked as spouse");
-      return;
-    }
+    if (exists) return;
     addRelationship(familyId, personSelect, spouseSelect, "spouse");
-    setPersonSelect("");
-    setSpouseSelect("");
+    showSuccess(`${getPersonName(personSelect)} & ${getPersonName(spouseSelect)} linked as spouses`);
+    setPersonSelect(""); setSpouseSelect("");
   };
 
   const handleSpouseChange = (v) => {
-    setSpouseSelect(v);
     if (v === ADD_NEW) {
-      if (!personSelect) {
-        alert("Select a person first");
-        setSpouseSelect("");
-        return;
-      }
+      if (!personSelect) return;
       setAddPersonFor({ role: "spouse", personId: personSelect });
-      setSpouseSelect("");
+    } else {
+      setSpouseSelect(v);
     }
   };
 
   const handleAddChild = () => {
     const parentIds = [parent1Select, parent2Select].filter(Boolean);
-    if (parentIds.length === 0) {
-      alert("Select at least one parent");
-      return;
-    }
-    if (!childForParentSelect || childForParentSelect === ADD_NEW) {
-      alert("Select or add a child");
-      return;
-    }
+    if (parentIds.length === 0 || !childForParentSelect) return;
     parentIds.forEach((pid) => {
-      const exists = relationships.some(
-        (r) => r.type === "parent" && r.from === pid && r.to === childForParentSelect,
-      );
+      const exists = relationships.some((r) => r.type === "parent" && r.from === pid && r.to === childForParentSelect);
       if (!exists) addRelationship(familyId, pid, childForParentSelect, "parent");
     });
-    setParent1Select("");
-    setParent2Select("");
-    setChildForParentSelect("");
+    showSuccess(`Child linked to parent(s)`);
+    setParent1Select(""); setParent2Select(""); setChildForParentSelect("");
   };
 
   const handleChildForParentChange = (v) => {
-    setChildForParentSelect(v);
     if (v === ADD_NEW) {
       const ids = [parent1Select, parent2Select].filter(Boolean);
-      if (ids.length === 0) {
-        alert("Select at least one parent first");
-        setChildForParentSelect("");
-        return;
-      }
+      if (ids.length === 0) return;
       setAddPersonFor({ role: "child", parentIds: ids });
-      setChildForParentSelect("");
+    } else {
+      setChildForParentSelect(v);
     }
   };
 
   const handleAddPersonAdded = (newId) => {
     if (!addPersonFor) return;
     const { role, childId, personId, parentIds } = addPersonFor;
-    if (role === "father" && childId) {
-      setFather(childId, newId);
-    } else if (role === "mother" && childId) {
-      setMother(childId, newId);
-    } else if (role === "spouse" && personId) {
-      addRelationship(familyId, personId, newId, "spouse");
-    } else if (role === "child" && parentIds?.length) {
-      parentIds.forEach((pid) => addRelationship(familyId, pid, newId, "parent"));
-    }
+    if (role === "father" && childId) setFather(childId, newId);
+    else if (role === "mother" && childId) setMother(childId, newId);
+    else if (role === "spouse" && personId) addRelationship(familyId, personId, newId, "spouse");
+    else if (role === "child" && parentIds?.length) parentIds.forEach((pid) => addRelationship(familyId, pid, newId, "parent"));
     setAddPersonFor(null);
   };
 
@@ -181,264 +137,401 @@ export default function RelationsPanel({ familyId }) {
     return { name: "", gender: "", dob: "", height: "", bloodType: "", documents: [] };
   };
 
+  const tabs = [
+    { id: "parents", label: "Set Parents", icon: "" },
+    { id: "spouse", label: "Link Spouse", icon: "💑" },
+    { id: "child", label: "Add Child", icon: "👶" },
+  ];
+
+  const parentRelations = relationships.filter((r) => r.type === "parent");
+  const spouseRelations = relationships.filter((r) => r.type === "spouse");
+
+  const selectStyle = {
+    width: "100%",
+    padding: "0.65rem 1rem",
+    borderRadius: "10px",
+    border: "1px solid var(--input-border)",
+    background: "var(--input-bg)",
+    color: "var(--text-primary)",
+    fontSize: "0.85rem",
+    outline: "none",
+    transition: "border-color 0.2s",
+  };
+
+  const labelStyle = {
+    display: "block",
+    fontSize: "0.75rem",
+    fontWeight: 600,
+    color: "var(--text-secondary)",
+    marginBottom: "0.35rem",
+    textTransform: "uppercase",
+    letterSpacing: "0.5px",
+  };
+
+  const containerVariants = {
+    hidden: { opacity: 0 },
+    show: {
+      opacity: 1,
+      transition: { staggerChildren: 0.1 }
+    }
+  };
+
+  const itemVariants = {
+    hidden: { opacity: 0, y: 15 },
+    show: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 300, damping: 24 } }
+  };
+
   return (
-    <div className="max-w-2xl space-y-8">
-      <div>
-        <h2 className="text-2xl font-bold text-gray-800">Relationships</h2>
-        <p className="text-gray-600 mt-1">
-          Set parents (both at once), link spouses, or add children. Use
-          <strong> “➕ Add new”</strong> to create and link in one step.
+    <motion.div variants={containerVariants} initial="hidden" animate="show" style={{ maxWidth: "640px", display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+      {/* Header */}
+      <motion.div variants={itemVariants}>
+        <h2 style={{ fontSize: "1.4rem", fontWeight: 800, color: "var(--text-primary)", marginBottom: "0.25rem" }}>Relationships</h2>
+        <p style={{ color: "var(--text-secondary)", fontSize: "0.85rem", margin: 0 }}>
+          Connect family members by setting parents, linking spouses, or adding children.
         </p>
-      </div>
+      </motion.div>
 
-      {/* 1) Set parents — child + father + mother (each: None / existing / Add new) */}
-      <section className="bg-white rounded-xl shadow-md p-6">
-        <h3 className="text-lg font-semibold text-gray-800 mb-4">
-          Set parents for a child
-        </h3>
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Child
-            </label>
-            <select
-              className="w-full border border-gray-300 rounded-lg px-4 py-2"
-              value={childSelect}
-              onChange={(e) => setChildSelect(e.target.value)}
-            >
-              <option value="">Select child</option>
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Father
-              </label>
-              <select
-                className="w-full border border-gray-300 rounded-lg px-4 py-2"
-                value={fatherSelect}
-                onChange={(e) => handleFatherChange(e.target.value)}
-              >
-                <option value="">— None —</option>
-                {members
-                  .filter((m) => m.gender === "male" || !m.gender)
-                  .map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                <option value={ADD_NEW}>➕ Add new person</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Mother
-              </label>
-              <select
-                className="w-full border border-gray-300 rounded-lg px-4 py-2"
-                value={motherSelect}
-                onChange={(e) => handleMotherChange(e.target.value)}
-              >
-                <option value="">— None —</option>
-                {members
-                  .filter((m) => m.gender === "female" || !m.gender)
-                  .map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                <option value={ADD_NEW}>➕ Add new person</option>
-              </select>
-            </div>
-          </div>
+      {/* Success Toast */}
+      <AnimatePresence>
+        {successMsg && (
+          <motion.div 
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            style={{
+              padding: "0.75rem 1rem",
+              borderRadius: "10px",
+              background: "var(--success-bg)",
+              border: "1px solid var(--success-border)",
+              color: "var(--success)",
+              fontSize: "0.85rem",
+              fontWeight: 600,
+              display: "flex",
+              alignItems: "center",
+              gap: "0.5rem"
+            }}>
+            ✓ {successMsg}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Tab Navigation */}
+      <motion.div variants={itemVariants} style={{
+        display: "flex",
+        gap: "0.5rem",
+        background: "var(--bg-tertiary)",
+        borderRadius: "12px",
+        padding: "0.35rem",
+      }}>
+        {tabs.map((tab) => (
           <button
-            onClick={handleSetParentsApply}
-            disabled={!childSelect}
-            className="w-full bg-blue-600 text-white py-2.5 rounded-lg hover:bg-blue-700 disabled:bg-gray-300 font-medium"
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            style={{
+              flex: 1,
+              padding: "0.65rem 0.75rem",
+              borderRadius: "10px",
+              border: "none",
+              background: activeTab === tab.id ? "var(--card-bg)" : "transparent",
+              color: activeTab === tab.id ? "var(--text-primary)" : "var(--text-secondary)",
+              fontWeight: activeTab === tab.id ? 700 : 500,
+              fontSize: "0.85rem",
+              cursor: "pointer",
+              boxShadow: activeTab === tab.id ? "var(--shadow-sm)" : "none",
+              transition: "all 0.2s",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "0.4rem",
+            }}
           >
-            Apply parents
+            <span>{tab.icon}</span>
+            <span>{tab.label}</span>
           </button>
-        </div>
-      </section>
+        ))}
+      </motion.div>
 
-      {/* 2) Link spouse */}
-      <section className="bg-white rounded-xl shadow-md p-6">
-        <h3 className="text-lg font-semibold text-gray-800 mb-4">
-          Link as spouse
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Person
-            </label>
-            <select
-              className="w-full border border-gray-300 rounded-lg px-4 py-2"
-              value={personSelect}
-              onChange={(e) => setPersonSelect(e.target.value)}
-            >
-              <option value="">Select</option>
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Spouse
-            </label>
-            <select
-              className="w-full border border-gray-300 rounded-lg px-4 py-2"
-              value={spouseSelect}
-              onChange={(e) => handleSpouseChange(e.target.value)}
-            >
-              <option value="">Select</option>
-              {members
-                .filter((m) => m.id !== personSelect)
-                .map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              <option value={ADD_NEW}>➕ Add new person</option>
-            </select>
-          </div>
-          <div className="flex items-end">
+      {/* Tab Content */}
+      <motion.div
+        variants={itemVariants}
+        className="theme-transition"
+        style={{
+          background: "var(--card-bg)",
+          borderRadius: "16px",
+          border: "1px solid var(--border-primary)",
+          boxShadow: "var(--shadow-sm)",
+          padding: "1.5rem",
+        }}
+      >
+        <AnimatePresence mode="wait">
+          {/* Set Parents Tab */}
+          {activeTab === "parents" && (
+            <motion.div 
+              key="parents"
+              initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }} transition={{ duration: 0.2 }}
+              style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+            <div>
+              <label style={labelStyle}>Select Child</label>
+              <select style={selectStyle} value={childSelect} onChange={(e) => setChildSelect(e.target.value)}>
+                <option value="">Choose a person...</option>
+                {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+            </div>
+
+            {childSelect && (
+              <>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+                  <div>
+                    <label style={labelStyle}>Father</label>
+                    <select style={selectStyle} value={fatherSelect} onChange={(e) => handleFatherChange(e.target.value)}>
+                      <option value="">— None —</option>
+                      {members.filter((m) => m.gender === "male" || !m.gender).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                      <option value={ADD_NEW}>+ Add new person</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={labelStyle}>Mother</label>
+                    <select style={selectStyle} value={motherSelect} onChange={(e) => handleMotherChange(e.target.value)}>
+                      <option value="">— None —</option>
+                      {members.filter((m) => m.gender === "female" || !m.gender).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                      <option value={ADD_NEW}>+ Add new person</option>
+                    </select>
+                  </div>
+                </div>
+
+                <button
+                  onClick={handleSetParentsApply}
+                  style={{
+                    width: "100%",
+                    padding: "0.7rem",
+                    borderRadius: "10px",
+                    background: "var(--accent-primary)",
+                    color: "#fff",
+                    fontWeight: 600,
+                    fontSize: "0.85rem",
+                    border: "none",
+                    cursor: "pointer",
+                    transition: "opacity 0.2s",
+                  }}
+                >
+                  Apply Parents
+                </button>
+              </>
+            )}
+          </motion.div>
+        )}
+
+        {/* Link Spouse Tab */}
+        {activeTab === "spouse" && (
+          <motion.div 
+            key="spouse"
+            initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }} transition={{ duration: 0.2 }}
+            style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+              <div>
+                <label style={labelStyle}>Person</label>
+                <select style={selectStyle} value={personSelect} onChange={(e) => setPersonSelect(e.target.value)}>
+                  <option value="">Choose...</option>
+                  {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label style={labelStyle}>Spouse</label>
+                <select style={selectStyle} value={spouseSelect} onChange={(e) => handleSpouseChange(e.target.value)}>
+                  <option value="">Choose...</option>
+                  {members.filter((m) => m.id !== personSelect).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                  <option value={ADD_NEW}>+ Add new person</option>
+                </select>
+              </div>
+            </div>
+
             <button
               onClick={handleLinkSpouse}
               disabled={!personSelect || !spouseSelect}
-              className="w-full bg-emerald-600 text-white py-2.5 rounded-lg hover:bg-emerald-700 disabled:bg-gray-300 font-medium"
+              style={{
+                width: "100%",
+                padding: "0.7rem",
+                borderRadius: "10px",
+                background: (!personSelect || !spouseSelect) ? "var(--text-tertiary)" : "var(--success)",
+                color: "#fff",
+                fontWeight: 600,
+                fontSize: "0.85rem",
+                border: "none",
+                cursor: (!personSelect || !spouseSelect) ? "not-allowed" : "pointer",
+                transition: "all 0.2s",
+              }}
             >
-              Link
+              Link as Spouses
             </button>
-          </div>
-        </div>
-      </section>
-
-      {/* 3) Add child */}
-      <section className="bg-white rounded-xl shadow-md p-6">
-        <h3 className="text-lg font-semibold text-gray-800 mb-4">
-          Add child to parent(s)
-        </h3>
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Parent 1
-              </label>
-              <select
-                className="w-full border border-gray-300 rounded-lg px-4 py-2"
-                value={parent1Select}
-                onChange={(e) => setParent1Select(e.target.value)}
-              >
-                <option value="">Select</option>
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Parent 2 (optional)
-              </label>
-              <select
-                className="w-full border border-gray-300 rounded-lg px-4 py-2"
-                value={parent2Select}
-                onChange={(e) => setParent2Select(e.target.value)}
-              >
-                <option value="">— None —</option>
-                {members
-                  .filter((m) => m.id !== parent1Select)
-                  .map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-              </select>
-            </div>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Child
-            </label>
-            <select
-              className="w-full border border-gray-300 rounded-lg px-4 py-2"
-              value={childForParentSelect}
-              onChange={(e) => handleChildForParentChange(e.target.value)}
-            >
-              <option value="">Select</option>
-              {members
-                .filter(
-                  (m) =>
-                    m.id !== parent1Select &&
-                    m.id !== parent2Select,
-                )
-                .map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              <option value={ADD_NEW}>➕ Add new person</option>
-            </select>
-          </div>
-          <button
-            onClick={handleAddChild}
-            disabled={!parent1Select || !childForParentSelect}
-            className="w-full bg-violet-600 text-white py-2.5 rounded-lg hover:bg-violet-700 disabled:bg-gray-300 font-medium"
-          >
-            Add as child
-          </button>
-        </div>
-      </section>
-
-      {/* List + remove */}
-      <section className="bg-white rounded-xl shadow-md p-6">
-        <h3 className="text-lg font-semibold text-gray-800 mb-4">
-          All relationships ({relationships.length})
-        </h3>
-        {relationships.length === 0 ? (
-          <p className="text-gray-500 text-sm">None yet. Use the forms above.</p>
-        ) : (
-          <ul className="space-y-2">
-            {relationships.map((r) => (
-              <li
-                key={r.id}
-                className="flex items-center justify-between py-2 border-b border-gray-100 last:border-0"
-              >
-                <span className="text-gray-800">
-                  {getPersonName(r.from)}
-                  <span className="mx-2 text-gray-400">→</span>
-                  <span
-                    className={
-                      r.type === "parent"
-                        ? "text-blue-600"
-                        : "text-emerald-600"
-                    }
-                  >
-                    {r.type === "parent" ? "parent of" : "spouse of"}
-                  </span>
-                  <span className="mx-2 text-gray-400">→</span>
-                  {getPersonName(r.to)}
-                </span>
-                <button
-                  onClick={() => removeRelationship(familyId, r.id)}
-                  className="text-red-500 hover:text-red-700 text-sm"
-                >
-                  Remove
-                </button>
-              </li>
-            ))}
-          </ul>
+          </motion.div>
         )}
-      </section>
+
+        {/* Add Child Tab */}
+        {activeTab === "child" && (
+          <motion.div 
+            key="child"
+            initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }} transition={{ duration: 0.2 }}
+            style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+              <div>
+                <label style={labelStyle}>Parent 1</label>
+                <select style={selectStyle} value={parent1Select} onChange={(e) => setParent1Select(e.target.value)}>
+                  <option value="">Choose...</option>
+                  {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label style={labelStyle}>Parent 2 (optional)</label>
+                <select style={selectStyle} value={parent2Select} onChange={(e) => setParent2Select(e.target.value)}>
+                  <option value="">— None —</option>
+                  {members.filter((m) => m.id !== parent1Select).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label style={labelStyle}>Child</label>
+              <select style={selectStyle} value={childForParentSelect} onChange={(e) => handleChildForParentChange(e.target.value)}>
+                <option value="">Choose...</option>
+                {members.filter((m) => m.id !== parent1Select && m.id !== parent2Select).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                <option value={ADD_NEW}>+ Add new person</option>
+              </select>
+            </div>
+
+            <button
+              onClick={handleAddChild}
+              disabled={!parent1Select || !childForParentSelect}
+              style={{
+                width: "100%",
+                padding: "0.7rem",
+                borderRadius: "10px",
+                background: (!parent1Select || !childForParentSelect) ? "var(--text-tertiary)" : "var(--accent-secondary)",
+                color: "#fff",
+                fontWeight: 600,
+                fontSize: "0.85rem",
+                border: "none",
+                cursor: (!parent1Select || !childForParentSelect) ? "not-allowed" : "pointer",
+                transition: "all 0.2s",
+              }}
+            >
+              Add as Child
+            </button>
+          </motion.div>
+        )}
+        </AnimatePresence>
+      </motion.div>
+
+      {/* Existing Relationships Summary */}
+      {relationships.length > 0 && (
+        <motion.div
+          variants={itemVariants}
+          className="theme-transition"
+          style={{
+            background: "var(--card-bg)",
+            borderRadius: "16px",
+            border: "1px solid var(--border-primary)",
+            boxShadow: "var(--shadow-sm)",
+            padding: "1.5rem",
+          }}
+        >
+          <h3 style={{ fontSize: "1rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: "1rem" }}>
+            Active Relationships
+            <span style={{ marginLeft: "0.5rem", fontSize: "0.8rem", fontWeight: 500, color: "var(--text-tertiary)" }}>({relationships.length})</span>
+          </h3>
+
+          {/* Parent Relations */}
+          {parentRelations.length > 0 && (
+            <div style={{ marginBottom: spouseRelations.length > 0 ? "1rem" : 0 }}>
+              <div style={{ fontSize: "0.7rem", fontWeight: 600, color: "var(--text-tertiary)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "0.5rem" }}>Parent → Child</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+                {parentRelations.map((r) => (
+                  <div
+                    key={r.id}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      padding: "0.6rem 0.75rem",
+                      borderRadius: "8px",
+                      background: "var(--bg-tertiary)",
+                    }}
+                  >
+                    <span style={{ color: "var(--text-primary)", fontSize: "0.85rem" }}>
+                      <strong>{getPersonName(r.from)}</strong>
+                      <span style={{ color: "var(--text-tertiary)", margin: "0 0.4rem" }}>→</span>
+                      {getPersonName(r.to)}
+                    </span>
+                    <button
+                      onClick={() => removeRelationship(familyId, r.id)}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        color: "var(--danger)",
+                        fontSize: "0.75rem",
+                        fontWeight: 600,
+                        cursor: "pointer",
+                        padding: "0.2rem 0.5rem",
+                        borderRadius: "6px",
+                        transition: "background 0.2s",
+                      }}
+                      onMouseEnter={(e) => e.currentTarget.style.background = "var(--danger-bg)"}
+                      onMouseLeave={(e) => e.currentTarget.style.background = "none"}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Spouse Relations */}
+          {spouseRelations.length > 0 && (
+            <div>
+              <div style={{ fontSize: "0.7rem", fontWeight: 600, color: "var(--text-tertiary)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "0.5rem" }}>Spouses</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+                {spouseRelations.map((r) => (
+                  <div
+                    key={r.id}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      padding: "0.6rem 0.75rem",
+                      borderRadius: "8px",
+                      background: "var(--bg-tertiary)",
+                    }}
+                  >
+                    <span style={{ color: "var(--text-primary)", fontSize: "0.85rem" }}>
+                      <strong>{getPersonName(r.from)}</strong>
+                      <span style={{ color: "var(--success)", margin: "0 0.4rem" }}>♥</span>
+                      <strong>{getPersonName(r.to)}</strong>
+                    </span>
+                    <button
+                      onClick={() => removeRelationship(familyId, r.id)}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        color: "var(--danger)",
+                        fontSize: "0.75rem",
+                        fontWeight: 600,
+                        cursor: "pointer",
+                        padding: "0.2rem 0.5rem",
+                        borderRadius: "6px",
+                        transition: "background 0.2s",
+                      }}
+                      onMouseEnter={(e) => e.currentTarget.style.background = "var(--danger-bg)"}
+                      onMouseLeave={(e) => e.currentTarget.style.background = "none"}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </motion.div>
+      )}
 
       {addPersonFor && (
         <EditPersonModal
@@ -449,6 +542,6 @@ export default function RelationsPanel({ familyId }) {
           onAdded={handleAddPersonAdded}
         />
       )}
-    </div>
+    </motion.div>
   );
 }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import Sidebar from "./components/Sidebar";
 import FamilyTree from "./components/FamilyTree";
 import PeoplePanel from "./components/PeoplePanel";
@@ -10,33 +11,85 @@ const FamilyWorkspace = ({ family, goBack, onLogout }) => {
   const [view, setView] = useState("people");
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
+    <div className="theme-transition" style={{ minHeight: "100vh", background: "var(--bg-secondary)" }}>
       {/* Navbar */}
-      <div className="h-16 bg-white border-b flex items-center justify-between px-6 shadow-sm">
-        <div className="flex items-center gap-4">
+      <div
+        className="glass theme-transition"
+        style={{
+          height: "60px",
+          borderBottom: "1px solid var(--border-primary)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          padding: "0 1.5rem",
+          position: "sticky",
+          top: 0,
+          zIndex: 40,
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
           <button
             onClick={goBack}
-            className="text-sm text-gray-600 hover:text-gray-900 flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-100 transition"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "0.5rem",
+              padding: "0.5rem 0.75rem",
+              borderRadius: "10px",
+              border: "none",
+              background: "var(--bg-tertiary)",
+              color: "var(--text-secondary)",
+              fontSize: "0.85rem",
+              cursor: "pointer",
+              transition: "all 0.2s",
+            }}
           >
-            <span className="text-lg">←</span> <span>Back to Families</span>
+            <span>←</span> <span>Back</span>
           </button>
-          <div className="h-8 w-px bg-gray-300"></div>
-          <h1 className="text-xl font-bold text-gray-800">{family.name}</h1>
-          <span className="text-sm text-gray-500 bg-gray-100 px-3 py-1 rounded-full">
+          <div style={{ width: "1px", height: "24px", background: "var(--border-primary)" }} />
+          <h1 style={{ fontSize: "1.15rem", fontWeight: 700, color: "var(--text-primary)", margin: 0 }}>
+            {family.name}
+          </h1>
+          <span
+            style={{
+              fontSize: "0.75rem",
+              fontWeight: 600,
+              background: "var(--bg-tertiary)",
+              color: "var(--text-secondary)",
+              padding: "0.25rem 0.75rem",
+              borderRadius: "999px",
+            }}
+          >
             {family.members?.length || 0} members
           </span>
         </div>
         <UserMenu onLogout={onLogout} />
       </div>
 
-      <div className="flex h-[calc(100vh-64px)]">
+      <div style={{ display: "flex", height: "calc(100vh - 60px)" }}>
         <Sidebar view={view} setView={setView} familyId={family.id} />
 
-        <main className="flex-1 p-8 overflow-auto">
-          {view === "people" && <PeoplePanel familyId={family.id} />}
-          {view === "tree" && <FamilyTree familyId={family.id} />}
-          {view === "relations" && <RelationsPanel familyId={family.id} />}
-          {view === "ai" && <AIPanel familyId={family.id} />}
+        <main style={{ flex: 1, position: "relative", overflow: "hidden" }}>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={view}
+              initial={{ x: 30, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: -30, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 300, damping: 30 }}
+              style={{
+                position: "absolute",
+                inset: 0,
+                padding: "2rem",
+                overflow: "auto"
+              }}
+            >
+              {view === "people" && <PeoplePanel familyId={family.id} />}
+              {view === "tree" && <FamilyTree familyId={family.id} />}
+              {view === "relations" && <RelationsPanel familyId={family.id} />}
+              {view === "ai" && <AIPanel familyId={family.id} />}
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
     </div>

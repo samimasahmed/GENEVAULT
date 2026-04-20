@@ -1,62 +1,60 @@
 import { useState } from "react";
 import { useAppStore } from "../../store/appStore";
+import { motion } from "framer-motion";
 
 const EditFamilyModal = ({ family, onClose }) => {
   const { updateFamily } = useAppStore();
   const [familyName, setFamilyName] = useState(family.name);
 
   const handleSave = () => {
-    if (!familyName.trim()) {
-      alert("Please enter a family name");
-      return;
-    }
-
+    if (!familyName.trim()) { alert("Please enter a family name"); return; }
     updateFamily(family.id, { name: familyName });
     onClose();
   };
 
+  const inputStyle = {
+    width: "100%",
+    padding: "0.6rem 1rem",
+    borderRadius: "10px",
+    border: "1px solid var(--input-border)",
+    background: "var(--input-bg)",
+    color: "var(--text-primary)",
+    fontSize: "0.9rem",
+    outline: "none",
+    boxSizing: "border-box",
+  };
+
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-xl w-[450px] shadow-2xl">
-        <div className="border-b px-6 py-4 flex items-center justify-between">
-          <h2 className="text-xl font-semibold">Edit Family</h2>
-          <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 text-2xl leading-none"
-          >
-            ×
-          </button>
+    <motion.div 
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      style={{ position: "fixed", inset: 0, background: "var(--bg-overlay)", backdropFilter: "blur(4px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }}
+    >
+      <motion.div
+        initial={{ scale: 0.95, opacity: 0, y: 10 }}
+        animate={{ scale: 1, opacity: 1, y: 0 }}
+        exit={{ scale: 0.95, opacity: 0, y: 10 }}
+        transition={{ type: "spring", stiffness: 300, damping: 25 }}
+        className="theme-transition" 
+        style={{ background: "var(--bg-elevated)", borderRadius: "20px", width: "450px", boxShadow: "var(--shadow-xl)", border: "1px solid var(--border-primary)" }}
+      >
+        <div style={{ borderBottom: "1px solid var(--border-primary)", padding: "1.25rem 1.5rem", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <h2 style={{ fontSize: "1.2rem", fontWeight: 700, color: "var(--text-primary)", margin: 0 }}>Edit Family</h2>
+          <button onClick={onClose} style={{ background: "none", border: "none", color: "var(--text-tertiary)", fontSize: "1.5rem", cursor: "pointer", lineHeight: 1 }}>×</button>
         </div>
 
-        <div className="p-6">
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Family Name
-          </label>
-          <input
-            className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            placeholder="Enter family name"
-            value={familyName}
-            onChange={(e) => setFamilyName(e.target.value)}
-            autoFocus
-          />
+        <div style={{ padding: "1.5rem" }}>
+          <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "var(--text-secondary)", marginBottom: "0.4rem" }}>Family Name</label>
+          <input style={inputStyle} placeholder="Enter family name" value={familyName} onChange={(e) => setFamilyName(e.target.value)} autoFocus />
         </div>
 
-        <div className="bg-gray-50 border-t px-6 py-4 flex justify-end gap-3">
-          <button
-            onClick={onClose}
-            className="px-5 py-2 border border-gray-300 rounded-lg hover:bg-gray-100"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleSave}
-            className="px-5 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-          >
-            Save Changes
-          </button>
+        <div style={{ background: "var(--bg-tertiary)", borderTop: "1px solid var(--border-primary)", padding: "1rem 1.5rem", display: "flex", justifyContent: "flex-end", gap: "0.75rem", borderRadius: "0 0 20px 20px" }}>
+          <button onClick={onClose} style={{ padding: "0.6rem 1.25rem", borderRadius: "10px", border: "1px solid var(--border-primary)", background: "var(--card-bg)", color: "var(--text-primary)", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>Cancel</button>
+          <button onClick={handleSave} style={{ padding: "0.6rem 1.25rem", borderRadius: "10px", border: "none", background: "var(--accent-primary)", color: "#ffffff", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>Save Changes</button>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 };
 

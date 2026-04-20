@@ -1,10 +1,13 @@
 import { useState } from "react";
+import { motion } from "framer-motion";
 import { useAppStore } from "../../store/appStore";
+import { fileAPI } from "../../api/fileAPI";
 
 const AddFamilyModal = ({ onClose }) => {
   const { addFamily } = useAppStore();
   const [familyName, setFamilyName] = useState("");
   const [members, setMembers] = useState([]);
+  const [uploading, setUploading] = useState(false);
 
   const createEmptyMember = () => ({
     id: crypto.randomUUID(),
@@ -14,153 +17,157 @@ const AddFamilyModal = ({ onClose }) => {
     height: "",
     bloodType: "",
     photo: null,
+    photoPreview: null,
     documents: [],
-    fatherId: null,
-    motherId: null,
-    spouseId: null,
   });
 
-  const addMember = () => {
-    setMembers((prev) => [...prev, createEmptyMember()]);
+  const handlePhotoUpload = async (memberId, file) => {
+    if (!file) return;
+
+    // Show instant preview
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      updateMember(memberId, "photoPreview", reader.result);
+    };
+    reader.readAsDataURL(file);
+
+    // Upload to Supabase Storage
+    setUploading(true);
+    try {
+      const res = await fileAPI.upload([file], memberId, "pending", "photo");
+      const uploaded = res.data.files[0];
+      if (uploaded?.publicUrl) {
+        updateMember(memberId, "photo", uploaded.publicUrl);
+        updateMember(memberId, "photoFileId", uploaded.id);
+      }
+    } catch (err) {
+      console.error("Photo upload failed:", err);
+      // Fallback: use the preview as photo
+      setMembers((prev) =>
+        prev.map((m) => {
+          if (m.id === memberId && m.photoPreview) {
+            return { ...m, photo: m.photoPreview };
+          }
+          return m;
+        })
+      );
+    } finally {
+      setUploading(false);
+    }
   };
 
-  const updateMember = (id, field, value) => {
-    setMembers((prev) =>
-      prev.map((m) => (m.id === id ? { ...m, [field]: value } : m)),
-    );
-  };
-
-  const removeMember = (id) => {
-    setMembers((prev) => prev.filter((m) => m.id !== id));
-  };
+  const addMember = () => setMembers((prev) => [...prev, createEmptyMember()]);
+  const updateMember = (id, field, value) => setMembers((prev) => prev.map((m) => (m.id === id ? { ...m, [field]: value } : m)));
+  const removeMember = (id) => setMembers((prev) => prev.filter((m) => m.id !== id));
 
   const handleSave = () => {
-    if (!familyName.trim()) {
-      alert("Please enter a family name");
-      return;
-    }
-
-    addFamily({
-      name: familyName,
-      members: members,
-    });
-
+    if (!familyName.trim()) { alert("Please enter a family name"); return; }
+    // Clean up preview fields before saving
+    const cleanMembers = members.map(({ photoPreview, ...rest }) => rest);
+    addFamily({ name: familyName, members: cleanMembers });
     onClose();
   };
 
+  const inputStyle = {
+    width: "100%",
+    padding: "0.6rem 1rem",
+    borderRadius: "10px",
+    border: "1px solid var(--input-border)",
+    background: "var(--input-bg)",
+    color: "var(--text-primary)",
+    fontSize: "0.9rem",
+    outline: "none",
+    boxSizing: "border-box",
+  };
+
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-xl w-[600px] max-h-[85vh] overflow-y-auto shadow-2xl">
-        {/* Header */}
-        <div className="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between">
-          <h2 className="text-xl font-semibold">Create New Family</h2>
-          <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 text-2xl leading-none"
-          >
-            ×
-          </button>
+    <div style={{ position: "fixed", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }}>
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        style={{ position: "absolute", inset: 0, background: "var(--bg-overlay)" }}
+        onClick={onClose}
+      />
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 20 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 20 }}
+        transition={{ type: "spring", stiffness: 400, damping: 30 }}
+        className="theme-transition" 
+        style={{ position: "relative", zIndex: 1, background: "var(--bg-elevated)", borderRadius: "20px", width: "600px", maxHeight: "85vh", overflowY: "auto", boxShadow: "var(--shadow-xl)", border: "1px solid var(--border-primary)" }}
+      >
+        <div style={{ position: "sticky", top: 0, background: "var(--bg-elevated)", borderBottom: "1px solid var(--border-primary)", padding: "1.25rem 1.5rem", display: "flex", alignItems: "center", justifyContent: "space-between", zIndex: 1 }}>
+          <h2 style={{ fontSize: "1.2rem", fontWeight: 700, color: "var(--text-primary)", margin: 0 }}>Create New Family</h2>
+          <button onClick={onClose} style={{ background: "none", border: "none", color: "var(--text-tertiary)", fontSize: "1.5rem", cursor: "pointer", lineHeight: 1 }}>×</button>
         </div>
 
-        <div className="p-6 space-y-6">
-          {/* Family Name */}
+        <div style={{ padding: "1.5rem", display: "flex", flexDirection: "column", gap: "1.5rem" }}>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Family Name *
-            </label>
-            <input
-              className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              placeholder="e.g., Smith Family"
-              value={familyName}
-              onChange={(e) => setFamilyName(e.target.value)}
-            />
+            <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "var(--text-secondary)", marginBottom: "0.4rem" }}>Family Name *</label>
+            <input style={inputStyle} placeholder="Family name" value={familyName} onChange={(e) => setFamilyName(e.target.value)} />
           </div>
 
-          {/* Members Section */}
           <div>
-            <div className="flex items-center justify-between mb-3">
-              <label className="block text-sm font-medium text-gray-700">
-                Family Members
-              </label>
-              <button
-                onClick={addMember}
-                className="text-sm text-blue-600 hover:text-blue-800"
-              >
-                + Add Member
-              </button>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.75rem" }}>
+              <label style={{ fontSize: "0.8rem", fontWeight: 600, color: "var(--text-secondary)" }}>Family Members</label>
+              <button onClick={addMember} style={{ background: "none", border: "none", color: "var(--accent-primary)", fontSize: "0.8rem", fontWeight: 600, cursor: "pointer" }}>+ Add Member</button>
             </div>
 
             {members.length === 0 && (
-              <p className="text-sm text-gray-500 text-center py-8 border-2 border-dashed rounded-lg">
+              <p style={{ fontSize: "0.85rem", color: "var(--text-tertiary)", textAlign: "center", padding: "2rem", border: "2px dashed var(--border-secondary)", borderRadius: "12px" }}>
                 No members added yet. Click "Add Member" to start.
               </p>
             )}
 
             {members.map((m, index) => (
-              <div
-                key={m.id}
-                className="border border-gray-200 rounded-lg p-4 mb-3 bg-gray-50 relative"
-              >
-                <button
-                  onClick={() => removeMember(m.id)}
-                  className="absolute top-2 right-2 text-gray-400 hover:text-red-600 text-xl"
-                >
-                  ×
-                </button>
-
-                <div className="text-sm font-medium text-gray-700 mb-3">
-                  Member {index + 1}
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <input
-                    className="border border-gray-300 px-3 py-2 rounded-lg col-span-2"
-                    placeholder="Full Name"
-                    value={m.name}
-                    onChange={(e) => updateMember(m.id, "name", e.target.value)}
-                  />
-
-                  <input
-                    type="date"
-                    className="border border-gray-300 px-3 py-2 rounded-lg"
-                    value={m.dob}
-                    onChange={(e) => updateMember(m.id, "dob", e.target.value)}
-                  />
-
-                  <select
-                    className="border border-gray-300 px-3 py-2 rounded-lg"
-                    value={m.gender}
-                    onChange={(e) =>
-                      updateMember(m.id, "gender", e.target.value)
-                    }
-                  >
+              <div key={m.id} style={{ border: "1px solid var(--border-primary)", borderRadius: "12px", padding: "1rem", marginBottom: "0.75rem", background: "var(--bg-tertiary)", position: "relative" }}>
+                <button onClick={() => removeMember(m.id)} style={{ position: "absolute", top: "0.5rem", right: "0.5rem", background: "none", border: "none", color: "var(--text-tertiary)", fontSize: "1.25rem", cursor: "pointer" }}>×</button>
+                <div style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--text-tertiary)", marginBottom: "0.75rem" }}>Member {index + 1}</div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
+                  <input style={{ ...inputStyle, gridColumn: "1 / -1" }} placeholder="Full Name" value={m.name} onChange={(e) => updateMember(m.id, "name", e.target.value)} />
+                  <input type="date" style={inputStyle} value={m.dob} onChange={(e) => updateMember(m.id, "dob", e.target.value)} />
+                  <select style={inputStyle} value={m.gender} onChange={(e) => updateMember(m.id, "gender", e.target.value)}>
                     <option value="">Gender</option>
                     <option value="male">Male</option>
                     <option value="female">Female</option>
                     <option value="other">Other</option>
                   </select>
+                  <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: "0.75rem", marginTop: "0.25rem" }}>
+                    <div style={{ width: "36px", height: "36px", borderRadius: "50%", background: "var(--input-bg)", border: "1px solid var(--border-primary)", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
+                      {(m.photoPreview || m.photo) ? (
+                        <img src={m.photoPreview || m.photo} alt="Preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      ) : (
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-tertiary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                          <circle cx="12" cy="7" r="4" />
+                        </svg>
+                      )}
+                    </div>
+                    <input type="file" accept="image/*" style={{ ...inputStyle, flex: 1, padding: "0.4rem 0.75rem", fontSize: "0.8rem" }} onChange={(e) => handlePhotoUpload(m.id, e.target.files[0])} title="Upload Photo" />
+                  </div>
                 </div>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Footer */}
-        <div className="sticky bottom-0 bg-gray-50 border-t px-6 py-4 flex justify-end gap-3">
-          <button
-            onClick={onClose}
-            className="px-5 py-2 border border-gray-300 rounded-lg hover:bg-gray-100"
-          >
-            Cancel
-          </button>
+        <div style={{ position: "sticky", bottom: 0, background: "var(--bg-tertiary)", borderTop: "1px solid var(--border-primary)", padding: "1rem 1.5rem", display: "flex", justifyContent: "flex-end", gap: "0.75rem" }}>
+          <button onClick={onClose} style={{ padding: "0.6rem 1.25rem", borderRadius: "10px", border: "1px solid var(--border-primary)", background: "var(--card-bg)", color: "var(--text-primary)", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>Cancel</button>
           <button
             onClick={handleSave}
-            className="px-5 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+            disabled={uploading}
+            style={{
+              padding: "0.6rem 1.25rem", borderRadius: "10px", border: "none",
+              background: uploading ? "var(--text-tertiary)" : "var(--accent-primary)",
+              color: "#ffffff", fontWeight: 600, fontSize: "0.85rem",
+              cursor: uploading ? "not-allowed" : "pointer",
+            }}
           >
-            Create Family
+            {uploading ? "Uploading..." : "Create Family"}
           </button>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 };

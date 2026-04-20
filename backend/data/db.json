@@ -1,0 +1,130 @@
+{
+  "users": [
+    {
+      "id": "8e83f693-e1c4-44de-8e23-854857caa74d",
+      "name": "Test User",
+      "email": "test@example.com",
+      "password": "$2b$10$PRPnJaJnZOc3/1A.afARx.8gRbTiF.1kbO667Ktw4J5mAef4VJ1Hu",
+      "createdAt": "2026-03-04T12:16:07.122Z"
+    },
+    {
+      "id": "e7f3451a-7a08-4464-a6e9-435c94c62dfb",
+      "name": "Shrey Dixit",
+      "email": "shreynaruto7h@gmail.com",
+      "password": "$2b$10$kMXbTOUb0lNpX8CjA5bWhOZjAhdzOi0CkR9ycp4hcM2CQkmv482E2",
+      "createdAt": "2026-03-04T12:18:04.160Z"
+    },
+    {
+      "id": "2a94fabb-b237-434c-b135-a7b17f86ff5d",
+      "name": "Test User v10",
+      "email": "test_v10@example.com",
+      "password": "$2b$10$Zsiaah4zihDAyvsaiwqknOAl4lPZ0cSHYoGEVsJrQmh3vCMTHzr3O",
+      "createdAt": "2026-03-04T12:52:57.288Z"
+    }
+  ],
+  "families": [
+    {
+      "id": "fc653aa2-68a1-440a-8ff7-e407446f1145",
+      "name": "Dixit Family (Auto-Generated)",
+      "userId": "e7f3451a-7a08-4464-a6e9-435c94c62dfb",
+      "members": [
+        {
+          "id": "3e0ccdf8-65ce-43de-bb0a-0dc1897d17fe",
+          "name": "Shrey Dixit",
+          "gender": "male",
+          "medicalRecords": [
+            {
+              "name": "Type 2 Diabetes",
+              "isCarrier": false
+            },
+            {
+              "name": "Cystic Fibrosis",
+              "isCarrier": true
+            }
+          ]
+        },
+        {
+          "id": "b2e7633f-7b98-4425-85b4-0e61532f32d4",
+          "name": "Jane Doe (Spouse)",
+          "gender": "female",
+          "medicalRecords": [
+            {
+              "name": "Cystic Fibrosis",
+              "isCarrier": true
+            },
+            {
+              "name": "BRCA1 Mutation",
+              "isCarrier": true
+            }
+          ]
+        },
+        {
+          "id": "90ee48ec-f9f1-455f-9bf1-1be81914afa6",
+          "name": "John Dixit (Father)",
+          "gender": "male",
+          "medicalRecords": [
+            {
+              "name": "Type 2 Diabetes",
+              "isCarrier": false
+            },
+            {
+              "name": "Heart Disease",
+              "isCarrier": false
+            }
+          ]
+        },
+        {
+          "id": "1eab7e38-1369-4169-8990-5db03ec57bf8",
+          "name": "Mary Dixit (Mother)",
+          "gender": "female",
+          "medicalRecords": [
+            {
+              "name": "Cystic Fibrosis",
+              "isCarrier": true
+            }
+          ]
+        },
+        {
+          "id": "632c95d9-410a-457b-afb7-6bf83e5bc7a7",
+          "name": "Sam Dixit (Child)",
+          "gender": "male",
+          "medicalRecords": []
+        }
+      ],
+      "relationships": [
+        {
+          "id": "f275c66f-e576-4228-a01e-0c0eb3439c7c",
+          "from": "90ee48ec-f9f1-455f-9bf1-1be81914afa6",
+          "to": "3e0ccdf8-65ce-43de-bb0a-0dc1897d17fe",
+          "type": "parent"
+        },
+        {
+          "id": "d1966b9a-332f-4ed4-b068-32b1335e7cc0",
+          "from": "1eab7e38-1369-4169-8990-5db03ec57bf8",
+          "to": "3e0ccdf8-65ce-43de-bb0a-0dc1897d17fe",
+          "type": "parent"
+        },
+        {
+          "id": "537a2450-d403-443d-9068-d45097392ccb",
+          "from": "3e0ccdf8-65ce-43de-bb0a-0dc1897d17fe",
+          "to": "b2e7633f-7b98-4425-85b4-0e61532f32d4",
+          "type": "spouse"
+        },
+        {
+          "id": "c2e97ebd-e7a5-46b0-810c-16ca03fd90b5",
+          "from": "3e0ccdf8-65ce-43de-bb0a-0dc1897d17fe",
+          "to": "632c95d9-410a-457b-afb7-6bf83e5bc7a7",
+          "type": "parent"
+        },
+        {
+          "id": "aa9433e9-64a4-4557-9cf1-df92b80ed0c5",
+          "from": "b2e7633f-7b98-4425-85b4-0e61532f32d4",
+          "to": "632c95d9-410a-457b-afb7-6bf83e5bc7a7",
+          "type": "parent"
+        }
+      ],
+      "createdAt": "2026-03-05T17:29:41.196Z",
+      "updatedAt": "2026-03-05T17:29:41.196Z"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
-// src/Dashboard/components/PeoplePanel.jsx
 import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { useAppStore } from "../../store/appStore";
 import EditPersonModal from "./EditPersonModal";
 
@@ -28,45 +28,64 @@ export default function PeoplePanel({ familyId }) {
 
   const getInitials = (name) => {
     if (!name) return "?";
-    return name
-      .split(" ")
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 2);
+    return name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
   };
 
   return (
-    <div className="max-w-7xl">
+    <div style={{ maxWidth: "1200px" }}>
       {/* Header */}
-      <div className="flex justify-between items-center mb-6">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.5rem" }}>
         <div>
-          <h2 className="text-2xl font-bold text-gray-800">Family Members</h2>
-          <p className="text-gray-600 mt-1">
-            Manage people in your family tree
-          </p>
+          <h2 style={{ fontSize: "1.5rem", fontWeight: 800, color: "var(--text-primary)", marginBottom: "0.25rem" }}>Family Members</h2>
+          <p style={{ color: "var(--text-secondary)", margin: 0, fontSize: "0.9rem" }}>Manage people in your family tree</p>
         </div>
         <button
           onClick={() => setEditingPerson(createEmptyPerson())}
-          className="bg-blue-600 text-white px-5 py-2.5 rounded-lg hover:bg-blue-700 font-medium flex items-center gap-2"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "0.5rem",
+            padding: "0.6rem 1.25rem",
+            borderRadius: "10px",
+            background: "var(--accent-primary)",
+            color: "#ffffff",
+            fontSize: "0.85rem",
+            fontWeight: 600,
+            border: "none",
+            cursor: "pointer",
+          }}
         >
-          <span className="text-lg">+</span> Add Person
+          <span style={{ fontSize: "1.1rem" }}>+</span> Add Person
         </button>
       </div>
 
       {/* Empty state */}
       {members.length === 0 && (
-        <div className="bg-white rounded-xl shadow-md p-12 text-center">
-          <div className="text-6xl mb-4">👥</div>
-          <h3 className="text-lg font-semibold text-gray-800 mb-2">
-            No family members yet
-          </h3>
-          <p className="text-gray-600 mb-6">
-            Start building your family tree by adding your first family member
-          </p>
+        <div
+          className="theme-transition"
+          style={{
+            background: "var(--card-bg)",
+            borderRadius: "16px",
+            border: "1px solid var(--border-primary)",
+            boxShadow: "var(--shadow-sm)",
+            padding: "4rem 2rem",
+            textAlign: "center",
+          }}
+        >
+          <div style={{ fontSize: "3.5rem", marginBottom: "1rem" }}>👥</div>
+          <h3 style={{ fontSize: "1.1rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: "0.5rem" }}>No family members yet</h3>
+          <p style={{ color: "var(--text-secondary)", marginBottom: "1.5rem" }}>Start building your family tree by adding your first family member</p>
           <button
             onClick={() => setEditingPerson(createEmptyPerson())}
-            className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 font-medium"
+            style={{
+              padding: "0.75rem 1.5rem",
+              borderRadius: "10px",
+              background: "var(--accent-primary)",
+              color: "#ffffff",
+              fontWeight: 600,
+              border: "none",
+              cursor: "pointer",
+            }}
           >
             Add First Person
           </button>
@@ -75,115 +94,178 @@ export default function PeoplePanel({ familyId }) {
 
       {/* People grid */}
       {members.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+        <motion.div
+          variants={{
+            hidden: { opacity: 0 },
+            show: { opacity: 1, transition: { staggerChildren: 0.05 } }
+          }}
+          initial="hidden"
+          animate="show"
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))",
+            gap: "1.25rem",
+          }}
+        >
           {members.map((person) => {
-            const photoUrl =
-              person.photo instanceof File
-                ? URL.createObjectURL(person.photo)
-                : person.photo;
-
-            const age =
-              person.dob &&
-              Math.floor((new Date() - new Date(person.dob)) / 31557600000);
-
-            const bgGradient =
-              person.gender === "male"
-                ? "from-blue-400 to-blue-600"
-                : person.gender === "female"
-                  ? "from-pink-400 to-pink-600"
-                  : "from-gray-400 to-gray-600";
+            const photoUrl = person.photo instanceof File ? URL.createObjectURL(person.photo) : person.photo;
+            const age = person.dob && Math.floor((new Date() - new Date(person.dob)) / 31557600000);
+            const bgGradient = person.gender === "male"
+              ? "linear-gradient(135deg, #3b82f6, #6366f1)"
+              : person.gender === "female"
+                ? "linear-gradient(135deg, #ec4899, #f472b6)"
+                : "linear-gradient(135deg, #64748b, #94a3b8)";
 
             return (
-              <div
+              <motion.div
+                variants={{
+                  hidden: { opacity: 0, y: 15 },
+                  show: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 300, damping: 24 } }
+                }}
                 key={person.id}
-                className="bg-white rounded-xl shadow-md hover:shadow-xl transition-shadow relative overflow-hidden"
+                className="hover-lift theme-transition"
+                style={{
+                  borderRadius: "16px",
+                  background: "var(--card-bg)",
+                  border: "1px solid var(--border-primary)",
+                  boxShadow: "var(--shadow-sm)",
+                  overflow: "hidden",
+                  position: "relative",
+                }}
               >
                 {/* Delete button */}
-                <button
+                <motion.button
+                  whileHover={{ scale: 1.1, rotate: 90 }}
+                  whileTap={{ scale: 0.9 }}
                   onClick={() => handleDelete(person.id)}
-                  className="absolute top-3 right-3 z-10 w-8 h-8 bg-white rounded-full shadow-md flex items-center justify-center text-gray-400 hover:text-red-600 hover:bg-red-50 transition"
+                  style={{
+                    position: "absolute",
+                    top: "0.75rem",
+                    right: "0.75rem",
+                    zIndex: 10,
+                    width: "28px",
+                    height: "28px",
+                    borderRadius: "8px",
+                    background: "var(--card-bg)",
+                    border: "1px solid var(--border-primary)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color: "var(--text-tertiary)",
+                    cursor: "pointer",
+                    fontSize: "1rem",
+                  }}
                 >
                   ×
-                </button>
+                </motion.button>
 
-                <div className="p-6 text-center">
+                <div style={{ padding: "1.5rem", textAlign: "center" }}>
                   {/* Avatar/Photo */}
                   {photoUrl ? (
                     <img
                       src={photoUrl}
                       alt={person.name}
-                      className="w-24 h-24 rounded-full object-cover mx-auto mb-4 border-4 border-white shadow-lg"
+                      style={{
+                        width: "72px",
+                        height: "72px",
+                        borderRadius: "50%",
+                        objectFit: "cover",
+                        margin: "0 auto 1rem",
+                        border: "3px solid var(--border-primary)",
+                        display: "block",
+                      }}
                     />
                   ) : (
                     <div
-                      className={`w-24 h-24 rounded-full bg-gradient-to-br ${bgGradient} text-white flex items-center justify-center mx-auto mb-4 text-3xl font-bold shadow-lg`}
+                      style={{
+                        width: "72px",
+                        height: "72px",
+                        borderRadius: "50%",
+                        background: bgGradient,
+                        color: "#ffffff",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        margin: "0 auto 1rem",
+                        fontSize: "1.5rem",
+                        fontWeight: 800,
+                      }}
                     >
                       {getInitials(person.name)}
                     </div>
                   )}
 
-                  {/* Name */}
-                  <h3 className="font-bold text-lg text-gray-800 mb-1">
+                  <h3 style={{ fontWeight: 700, color: "var(--text-primary)", marginBottom: "0.5rem", fontSize: "1rem" }}>
                     {person.name || "Unnamed"}
                   </h3>
 
                   {/* Gender badge */}
                   {person.gender && (
                     <div
-                      className={`inline-block px-3 py-1 rounded-full text-xs font-medium mb-2 ${
-                        person.gender === "male"
-                          ? "bg-blue-100 text-blue-700"
-                          : person.gender === "female"
-                            ? "bg-pink-100 text-pink-700"
-                            : "bg-gray-100 text-gray-700"
-                      }`}
+                      style={{
+                        display: "inline-block",
+                        padding: "0.2rem 0.6rem",
+                        borderRadius: "999px",
+                        fontSize: "0.7rem",
+                        fontWeight: 600,
+                        marginBottom: "0.5rem",
+                        background: person.gender === "male" ? "var(--info-bg)" : person.gender === "female" ? "rgba(236, 72, 153, 0.1)" : "var(--bg-tertiary)",
+                        color: person.gender === "male" ? "var(--info)" : person.gender === "female" ? "#ec4899" : "var(--text-secondary)",
+                        border: `1px solid ${person.gender === "male" ? "var(--info-border)" : person.gender === "female" ? "rgba(236, 72, 153, 0.2)" : "var(--border-primary)"}`,
+                      }}
                     >
-                      {person.gender === "male"
-                        ? "♂ Male"
-                        : person.gender === "female"
-                          ? "♀ Female"
-                          : "⚬ Other"}
+                      {person.gender === "male" ? "♂ Male" : person.gender === "female" ? "♀ Female" : "⚬ Other"}
                     </div>
                   )}
 
-                  {/* Age */}
                   {age && (
-                    <p className="text-sm text-gray-600 mb-3">
+                    <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", marginBottom: "0.75rem" }}>
                       Age: {age} years
                     </p>
                   )}
 
-                  {/* Additional info */}
-                  <div className="text-xs text-gray-500 space-y-1 mb-4">
-                    {person.bloodType && (
-                      <div>Blood Type: {person.bloodType}</div>
-                    )}
+                  <div style={{ fontSize: "0.75rem", color: "var(--text-tertiary)", marginBottom: "1rem" }}>
+                    {person.bloodType && <div>Blood Type: {person.bloodType}</div>}
                     {person.height && <div>Height: {person.height} cm</div>}
                   </div>
 
-                  {/* Edit button */}
-                  <button
+                  <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
                     onClick={() => setEditingPerson(person)}
-                    className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 font-medium transition"
+                    style={{
+                      width: "100%",
+                      padding: "0.5rem",
+                      borderRadius: "10px",
+                      background: "var(--accent-primary)",
+                      color: "#ffffff",
+                      fontWeight: 600,
+                      fontSize: "0.8rem",
+                      border: "none",
+                      cursor: "pointer",
+                      transition: "opacity 0.2s"
+                    }}
                   >
                     Edit Details
-                  </button>
+                  </motion.button>
                 </div>
-              </div>
+              </motion.div>
             );
           })}
-        </div>
+        </motion.div>
       )}
 
       {/* Edit modal */}
-      {editingPerson && (
-        <EditPersonModal
-          familyId={familyId}
-          person={editingPerson}
-          onClose={() => setEditingPerson(null)}
-          isNew={!editingPerson.id}
-        />
-      )}
+      <AnimatePresence>
+        {editingPerson && (
+          <EditPersonModal
+            familyId={familyId}
+            person={editingPerson}
+            onClose={() => setEditingPerson(null)}
+            isNew={!editingPerson.id}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

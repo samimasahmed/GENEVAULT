@@ -1,123 +1,85 @@
 const express = require("express");
 const router = express.Router();
-const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken");
-const User = require("../models/User");
 const auth = require("../middleware/auth");
+const authService = require("../services/authService");
 
-// @route   POST api/auth/register
-// @desc    Register user
-// @access  Public
-router.post("/register", async (req, res) => {
+// Cookie config — HttpOnly, Secure in production, SameSite for CSRF
+const COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
+  maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+  path: "/",
+};
+
+// POST api/auth/register
+router.post("/register", async (req, res, next) => {
   const { name, email, password } = req.body;
 
   try {
-    // Check if user exists
-    let user = await User.findOne({ email });
-    if (user) {
+    const existing = await authService.findUserByEmail(email);
+    if (existing) {
       return res.status(400).json({ msg: "User already exists" });
     }
 
-    // Create new user
-    user = new User({
-      name,
-      email,
-      password,
+    const user = await authService.createUser({ name, email, password });
+    const token = await authService.generateToken(user.id);
+
+    // Set token in HttpOnly cookie — NOT in JSON body
+    res.cookie("token", token, COOKIE_OPTIONS);
+
+    res.json({
+      user: { id: user.id, name: user.name, email: user.email },
     });
-
-    // Hash password
-    const salt = await bcrypt.genSalt(10);
-    user.password = await bcrypt.hash(password, salt);
-
-    await user.save();
-
-    // Create JWT token
-    const payload = {
-      user: {
-        id: user.id,
-      },
-    };
-
-    jwt.sign(
-      payload,
-      process.env.JWT_SECRET,
-      { expiresIn: "7d" },
-      (err, token) => {
-        if (err) throw err;
-        res.json({
-          token,
-          user: {
-            id: user.id,
-            name: user.name,
-            email: user.email,
-          },
-        });
-      },
-    );
   } catch (err) {
-    console.error(err.message);
-    res.status(500).send("Server error");
+    next(err);
   }
 });
 
-// @route   POST api/auth/login
-// @desc    Login user
-// @access  Public
-router.post("/login", async (req, res) => {
+// POST api/auth/login
+router.post("/login", async (req, res, next) => {
   const { email, password } = req.body;
 
   try {
-    // Check if user exists
-    let user = await User.findOne({ email });
+    const user = await authService.findUserByEmail(email);
     if (!user) {
       return res.status(400).json({ msg: "Invalid credentials" });
     }
 
-    // Check password
-    const isMatch = await bcrypt.compare(password, user.password);
+    const isMatch = await authService.comparePassword(password, user.password);
     if (!isMatch) {
       return res.status(400).json({ msg: "Invalid credentials" });
     }
 
-    // Create JWT token
-    const payload = {
-      user: {
-        id: user.id,
-      },
-    };
+    const token = await authService.generateToken(user.id);
 
-    jwt.sign(
-      payload,
-      process.env.JWT_SECRET,
-      { expiresIn: "7d" },
-      (err, token) => {
-        if (err) throw err;
-        res.json({
-          token,
-          user: {
-            id: user.id,
-            name: user.name,
-            email: user.email,
-          },
-        });
-      },
-    );
+    // Set token in HttpOnly cookie — NOT in JSON body
+    res.cookie("token", token, COOKIE_OPTIONS);
+
+    res.json({
+      user: { id: user.id, name: user.name, email: user.email },
+    });
   } catch (err) {
-    console.error(err.message);
-    res.status(500).send("Server error");
+    next(err);
   }
 });
 
-// @route   GET api/auth/me
-// @desc    Get current user
-// @access  Private
-router.get("/me", auth, async (req, res) => {
+// POST api/auth/logout
+router.post("/logout", (req, res) => {
+  res.clearCookie("token", { path: "/" });
+  res.json({ msg: "Logged out" });
+});
+
+// GET api/auth/me
+router.get("/me", auth, async (req, res, next) => {
   try {
-    const user = await User.findById(req.user.id).select("-password");
+    const user = await authService.findUserById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ msg: "User not found" });
+    }
     res.json(user);
   } catch (err) {
-    console.error(err.message);
-    res.status(500).send("Server error");
+    next(err);
   }
 });
 
